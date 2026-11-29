@@ -530,10 +530,9 @@ export default function HomePage({ openLogin }) {
       ─────────────────────────────────────────────────────────── */}
       <section
         id="enquiry-form"
+        className="enquiry-section section"
         style={{
-          padding: "90px 24px",
-          background: "linear-gradient(180deg, rgba(2, 9, 44, 0.8), #02092c)",
-          borderTop: "1px solid rgba(255, 255, 255, 0.08)"
+          padding: "90px 24px"
         }}
       >
         <div style={{ maxWidth: "860px", margin: "auto" }}>
@@ -548,12 +547,10 @@ export default function HomePage({ openLogin }) {
           </div>
 
           <div
+            className="enquiry-card"
             style={{
-              background: "#040c2e",
-              border: "1px solid rgba(255, 255, 255, 0.1)",
               borderRadius: "24px",
-              padding: "40px 32px",
-              boxShadow: "0 24px 64px rgba(0,0,0,0.4)"
+              padding: "40px 32px"
             }}
           >
             {formSubmitted ? (
@@ -611,44 +608,40 @@ export default function HomePage({ openLogin }) {
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "20px" }}>
                   <div>
-                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
+                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
                       Full Name *
                     </label>
                     <input
                       type="text"
                       required
+                      className="form-input"
                       value={enquiryForm.fullName}
                       onChange={(e) => setEnquiryForm({ ...enquiryForm, fullName: e.target.value })}
                       placeholder="e.g. Vikram Malhotra"
                       style={{
                         width: "100%",
                         padding: "12px 16px",
-                        background: "rgba(255, 255, 255, 0.04)",
-                        border: "1px solid rgba(255, 255, 255, 0.1)",
                         borderRadius: "12px",
-                        color: "white",
                         fontSize: "14px"
                       }}
                     />
                   </div>
 
                   <div>
-                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
+                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
                       Work Email *
                     </label>
                     <input
                       type="email"
                       required
+                      className="form-input"
                       value={enquiryForm.email}
                       onChange={(e) => setEnquiryForm({ ...enquiryForm, email: e.target.value })}
                       placeholder="v.malhotra@lender.com"
                       style={{
                         width: "100%",
                         padding: "12px 16px",
-                        background: "rgba(255, 255, 255, 0.04)",
-                        border: "1px solid rgba(255, 255, 255, 0.1)",
                         borderRadius: "12px",
-                        color: "white",
                         fontSize: "14px"
                       }}
                     />
@@ -657,44 +650,40 @@ export default function HomePage({ openLogin }) {
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "20px" }}>
                   <div>
-                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
+                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
                       Direct Phone Number *
                     </label>
                     <input
                       type="tel"
                       required
+                      className="form-input"
                       value={enquiryForm.phone}
                       onChange={(e) => setEnquiryForm({ ...enquiryForm, phone: e.target.value })}
                       placeholder="+91 98200 11223"
                       style={{
                         width: "100%",
                         padding: "12px 16px",
-                        background: "rgba(255, 255, 255, 0.04)",
-                        border: "1px solid rgba(255, 255, 255, 0.1)",
                         borderRadius: "12px",
-                        color: "white",
                         fontSize: "14px"
                       }}
                     />
                   </div>
 
                   <div>
-                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
+                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
                       Lending Institution / NBFC *
                     </label>
                     <input
                       type="text"
                       required
+                      className="form-input"
                       value={enquiryForm.organization}
                       onChange={(e) => setEnquiryForm({ ...enquiryForm, organization: e.target.value })}
                       placeholder="e.g. Zenith Retail Lending Ltd"
                       style={{
                         width: "100%",
                         padding: "12px 16px",
-                        background: "rgba(255, 255, 255, 0.04)",
-                        border: "1px solid rgba(255, 255, 255, 0.1)",
                         borderRadius: "12px",
-                        color: "white",
                         fontSize: "14px"
                       }}
                     />
@@ -703,19 +692,17 @@ export default function HomePage({ openLogin }) {
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "20px" }}>
                   <div>
-                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
+                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
                       Active Defaulted Portfolio Size
                     </label>
                     <select
                       value={enquiryForm.portfolioSize}
+                      className="form-select"
                       onChange={(e) => setEnquiryForm({ ...enquiryForm, portfolioSize: e.target.value })}
                       style={{
                         width: "100%",
                         padding: "12px 16px",
-                        background: "#081444",
-                        border: "1px solid rgba(255, 255, 255, 0.1)",
                         borderRadius: "12px",
-                        color: "white",
                         fontSize: "14px"
                       }}
                     >
@@ -728,19 +715,17 @@ export default function HomePage({ openLogin }) {
                   </div>
 
                   <div>
-                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
+                    <label style={{ display: "block", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
                       Services of Interest
                     </label>
                     <select
                       value={enquiryForm.servicesRequested}
+                      className="form-select"
                       onChange={(e) => setEnquiryForm({ ...enquiryForm, servicesRequested: e.target.value })}
                       style={{
                         width: "100%",
                         padding: "12px 16px",
-                        background: "#081444",
-                        border: "1px solid rgba(255, 255, 255, 0.1)",
                         borderRadius: "12px",
-                        color: "white",
                         fontSize: "14px"
                       }}
                     >
@@ -753,22 +738,20 @@ export default function HomePage({ openLogin }) {
                 </div>
 
                 <div>
-                  <label style={{ display: "block", fontSize: "11px", fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
+                  <label style={{ display: "block", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "1px", marginBottom: "8px" }}>
                     Operational Requirements / Portfolio Context *
                   </label>
                   <textarea
                     rows={4}
                     required
+                    className="form-textarea"
                     value={enquiryForm.message}
                     onChange={(e) => setEnquiryForm({ ...enquiryForm, message: e.target.value })}
                     placeholder="Describe your current recovery challenges, overdue buckets (30-90 DPD, 90+ DPD), and agent headcount..."
                     style={{
                       width: "100%",
                       padding: "12px 16px",
-                      background: "rgba(255, 255, 255, 0.04)",
-                      border: "1px solid rgba(255, 255, 255, 0.1)",
                       borderRadius: "12px",
-                      color: "white",
                       fontSize: "14px",
                       resize: "vertical"
                     }}

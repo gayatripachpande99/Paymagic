@@ -276,14 +276,16 @@ export default function AdminPortalShell({
     return () => window.removeEventListener("popstate", onPop);
   }, [topNav]);
 
+  const isLight = theme === "light";
+
   return (
     <div
       className={`min-h-screen bg-background text-foreground flex flex-col theme-${theme} admin-portal-root`}
       data-theme={theme}
       style={{
         minHeight: "100vh",
-        backgroundColor: theme === "light" ? "#f8fafc" : "#01081f",
-        color: theme === "light" ? "#0f172a" : "#f8fafc",
+        backgroundColor: isLight ? "#f8fafc" : "#01081f",
+        color: isLight ? "#0f172a" : "#f8fafc",
         display: "flex",
         flexDirection: "column"
       }}
@@ -340,14 +342,14 @@ export default function AdminPortalShell({
               style={{
                 width: "240px",
                 flexShrink: 0,
-                backgroundColor: "#041030",
-                border: "1px solid rgba(255, 255, 255, 0.08)",
+                backgroundColor: theme === "light" ? "#ffffff" : "#041030",
+                border: theme === "light" ? "1px solid #e2e8f0" : "1px solid rgba(255, 255, 255, 0.08)",
                 borderRadius: "16px",
                 padding: "12px",
                 display: "flex",
                 flexDirection: "column",
                 gap: "6px",
-                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)"
+                boxShadow: theme === "light" ? "0 1px 3px rgba(0, 0, 0, 0.05)" : "0 4px 12px rgba(0, 0, 0, 0.15)"
               }}
             >
               {[
@@ -370,7 +372,7 @@ export default function AdminPortalShell({
                       fontSize: "13px",
                       fontWeight: isActive ? 700 : 500,
                       backgroundColor: isActive ? "#1d4ed8" : "transparent",
-                      color: isActive ? "#ffffff" : "#cbd5e1",
+                      color: isActive ? "#ffffff" : (theme === "light" ? "#334155" : "#cbd5e1"),
                       border: "none",
                       display: "flex",
                       alignItems: "center",
@@ -380,13 +382,13 @@ export default function AdminPortalShell({
                       transition: "all 0.15s ease"
                     }}
                     onMouseEnter={(e) => {
-                      if (!isActive) e.currentTarget.style.backgroundColor = "rgba(255, 255, 255, 0.04)";
+                      if (!isActive) e.currentTarget.style.backgroundColor = theme === "light" ? "rgba(0, 0, 0, 0.04)" : "rgba(255, 255, 255, 0.04)";
                     }}
                     onMouseLeave={(e) => {
                       if (!isActive) e.currentTarget.style.backgroundColor = "transparent";
                     }}
                   >
-                    <Icon style={{ width: "16px", height: "16px", flexShrink: 0, color: isActive ? "#ffffff" : "#94a3b8" }} />
+                    <Icon style={{ width: "16px", height: "16px", flexShrink: 0, color: isActive ? "#ffffff" : (theme === "light" ? "#64748b" : "#94a3b8") }} />
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
                   </button>
                 );
