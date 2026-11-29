@@ -419,6 +419,7 @@ export default function HomePortfolioView({
 
           {/* Sub-Tabs: 1. One View | 2. Call | 3. Field | 4. Digital */}
           <div
+            className="portfolio-subtabs-bar"
             style={{
               display: "flex",
               alignItems: "center",
@@ -426,7 +427,10 @@ export default function HomePortfolioView({
               padding: "4px",
               backgroundColor: "#020921",
               borderRadius: "12px",
-              border: "1px solid rgba(255, 255, 255, 0.06)"
+              border: "1px solid rgba(255, 255, 255, 0.06)",
+              overflowX: "auto",
+              whiteSpace: "nowrap",
+              maxWidth: "100%"
             }}
           >
             {[
@@ -450,7 +454,8 @@ export default function HomePortfolioView({
                     border: "none",
                     cursor: "pointer",
                     transition: "all 0.15s ease",
-                    boxShadow: isActive ? "0 2px 4px rgba(29, 78, 216, 0.3)" : "none"
+                    boxShadow: isActive ? "0 2px 4px rgba(29, 78, 216, 0.3)" : "none",
+                    flexShrink: 0
                   }}
                 >
                   {tab.label}

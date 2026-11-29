@@ -5229,11 +5229,25 @@ html, body, #root, .website, .admin-portal, .employee-portal {
   color: #475569 !important;
 }
 
+@media (max-width: 768px) {
+  .admin-portal-root [style*="width: 280px"],
+  .admin-portal-root [style*="width: \"280px\""],
+  .admin-portal-root [style*="width: 300px"],
+  .admin-portal-root [style*="width: \"300px\""] {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
 @media (max-width: 640px) {
   .admin-portal-root [style*="max-width: 620px"],
   .admin-portal-root [style*="maxWidth: \"620px\""],
   .admin-portal-root [style*="max-width: 600px"],
   .admin-portal-root [style*="maxWidth: \"600px\""],
+  .admin-portal-root [style*="max-width: 880px"],
+  .admin-portal-root [style*="maxWidth: \"880px\""],
+  .admin-portal-root [style*="max-width: 960px"],
+  .admin-portal-root [style*="maxWidth: \"960px\""],
   .modal-container {
     width: calc(100vw - 24px) !important;
     max-width: calc(100vw - 24px) !important;
@@ -5241,8 +5255,20 @@ html, body, #root, .website, .admin-portal, .employee-portal {
   }
 
   .admin-portal-root [style*="grid-template-columns: 1fr 1fr"],
-  .admin-portal-root [style*="gridTemplateColumns: \"1fr 1fr\""] {
+  .admin-portal-root [style*="gridTemplateColumns: \"1fr 1fr\""],
+  .admin-portal-root [style*="repeat(auto-fit, minmax(300px, 1fr))"],
+  .admin-portal-root [style*="repeat(auto-fit, minmax(320px, 1fr))"] {
     grid-template-columns: 1fr !important;
+  }
+
+  .portfolio-subtabs-bar {
+    padding: 6px !important;
+    gap: 6px !important;
+  }
+
+  .portfolio-subtabs-bar button {
+    padding: 6px 10px !important;
+    font-size: 11px !important;
   }
 }
 

@@ -775,6 +775,9 @@ export default function HomeCRMView() {
             style={{
               width: "100%",
               maxWidth: "880px",
+              maxHeight: "90vh",
+              display: "flex",
+              flexDirection: "column",
               backgroundColor: "#051336",
               border: "1px solid rgba(255, 255, 255, 0.12)",
               borderRadius: "16px",
@@ -788,7 +791,8 @@ export default function HomeCRMView() {
                 borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "space-between"
+                justifyContent: "space-between",
+                flexShrink: 0
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -812,7 +816,7 @@ export default function HomeCRMView() {
               </button>
             </div>
 
-            <div style={{ padding: "16px 20px", overflowX: "auto", maxHeight: "460px" }}>
+            <div style={{ padding: "16px 20px", overflowX: "auto", overflowY: "auto", flex: 1, maxHeight: "calc(90vh - 130px)" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "12px", whiteSpace: "nowrap" }}>
                 <thead>
                   <tr style={{ backgroundColor: "#020921", borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}>
@@ -916,6 +920,9 @@ export default function HomeCRMView() {
             style={{
               width: "100%",
               maxWidth: "960px",
+              maxHeight: "90vh",
+              display: "flex",
+              flexDirection: "column",
               backgroundColor: "#051336",
               border: "1px solid rgba(255, 255, 255, 0.12)",
               borderRadius: "16px",
@@ -930,7 +937,8 @@ export default function HomeCRMView() {
                 borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "space-between"
+                justifyContent: "space-between",
+                flexShrink: 0
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -962,7 +970,10 @@ export default function HomeCRMView() {
                 gap: "4px",
                 padding: "8px 20px 0 20px",
                 borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-                backgroundColor: "#020921"
+                backgroundColor: "#020921",
+                overflowX: "auto",
+                whiteSpace: "nowrap",
+                flexShrink: 0
               }}
             >
               {[
@@ -984,7 +995,8 @@ export default function HomeCRMView() {
                       borderBottom: isActive ? "2px solid #3b82f6" : "2px solid transparent",
                       backgroundColor: "transparent",
                       cursor: "pointer",
-                      transition: "all 0.15s ease"
+                      transition: "all 0.15s ease",
+                      flexShrink: 0
                     }}
                   >
                     {tab.label}
@@ -994,7 +1006,7 @@ export default function HomeCRMView() {
             </div>
 
             {/* Content Area */}
-            <div style={{ padding: "20px", maxHeight: "500px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div style={{ padding: "20px", flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px" }}>
               
               {/* Tab 1: PTP / Call Back */}
               {prioritySubTab === "ptp" && (
