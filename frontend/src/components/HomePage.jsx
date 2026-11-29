@@ -199,7 +199,7 @@ export default function HomePage({ openLogin }) {
               <span style={{ color: "#10b981", fontWeight: 700, fontSize: "13px" }}>+24.8% YoY</span>
             </div>
             <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "4px" }}>Monthly Settlement</div>
-            <div style={{ fontSize: "20px", fontWeight: 800, color: "white", marginTop: "6px" }}>₹1,24,82,390</div>
+            <div className="card-float-amount" style={{ fontSize: "20px", fontWeight: 800, marginTop: "6px" }}>₹1,24,82,390</div>
           </div>
 
           <div className="card-float card-float-tertiary">

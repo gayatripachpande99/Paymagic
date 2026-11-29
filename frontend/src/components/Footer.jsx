@@ -11,36 +11,36 @@ export default function Footer({ openLogin }) {
             <div className="brand-icon">
               <img src="/Logo_Name_PayMagic.png" alt="PayMagic Logo" className="logo-img" />
             </div>
-            <span style={{ fontSize: "18px", color: "white" }}>
+            <span className="footer-brand-title" style={{ fontSize: "18px" }}>
               Pay<strong>Magic</strong> PVT LTD
             </span>
           </a>
 
           <div
+            className="footer-contact-info"
             style={{
               marginTop: "18px",
               display: "flex",
               flexDirection: "column",
               gap: "10px",
-              fontSize: "12.5px",
-              color: "#cbd5e1"
+              fontSize: "12.5px"
             }}
           >
             <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", lineHeight: "1.5" }}>
               <MapPin size={16} style={{ color: "#60a5fa", marginTop: "3px", flexShrink: 0 }} />
-              <span>
+              <span className="footer-contact-text">
                 Office No. 42, 2nd Floor, Satyam Arcade, Near Ramwadi Metro Station, Vadgonsheri, Pune - 411014
               </span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <Phone size={15} style={{ color: "#34d399", flexShrink: 0 }} />
-              <a href="tel:7038155166" style={{ color: "#e2e8f0", textDecoration: "none" }}>
+              <a href="tel:7038155166" className="footer-contact-link" style={{ textDecoration: "none" }}>
                 +91 7038155166
               </a>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <Mail size={15} style={{ color: "#a78bfa", flexShrink: 0 }} />
-              <a href="mailto:info@paymagic.in" style={{ color: "#e2e8f0", textDecoration: "none" }}>
+              <a href="mailto:info@paymagic.in" className="footer-contact-link" style={{ textDecoration: "none" }}>
                 info@paymagic.in
               </a>
             </div>
@@ -50,7 +50,8 @@ export default function Footer({ openLogin }) {
                 href="https://www.paymagic.in"
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: "#e2e8f0", textDecoration: "none" }}
+                className="footer-contact-link"
+                style={{ textDecoration: "none" }}
               >
                 https://www.paymagic.in
               </a>
@@ -84,9 +85,9 @@ export default function Footer({ openLogin }) {
             {/* Bhushan Gaikwad */}
             <div style={{ marginBottom: "14px" }}>
               <div
+                className="footer-leader-name"
                 style={{
                   fontWeight: "700",
-                  color: "#f8fafc",
                   fontSize: "13.5px",
                   cursor: "pointer",
                   display: "flex",
@@ -98,12 +99,12 @@ export default function Footer({ openLogin }) {
                 <User size={14} style={{ color: "#60a5fa" }} />
                 <span>Bhushan Gaikwad</span>
               </div>
-              <div style={{ fontSize: "11px", color: "#64748b", margin: "2px 0 4px" }}>Founder &amp; Director</div>
+              <div className="footer-leader-role" style={{ fontSize: "11px", margin: "2px 0 4px" }}>Founder &amp; Director</div>
               <div style={{ fontSize: "12px", display: "flex", flexDirection: "column", gap: "2px" }}>
-                <a href="tel:7767896125" style={{ color: "#94a3b8", fontSize: "12px", padding: "1px 0" }}>
+                <a href="tel:7767896125" className="footer-contact-sublink" style={{ fontSize: "12px", padding: "1px 0" }}>
                   📞 +91 7767896125
                 </a>
-                <a href="mailto:g.bhushanwork@gmail.com" style={{ color: "#94a3b8", fontSize: "12px", padding: "1px 0" }}>
+                <a href="mailto:g.bhushanwork@gmail.com" className="footer-contact-sublink" style={{ fontSize: "12px", padding: "1px 0" }}>
                   ✉️ g.bhushanwork@gmail.com
                 </a>
               </div>
@@ -112,9 +113,9 @@ export default function Footer({ openLogin }) {
             {/* Onkar Holkar */}
             <div style={{ marginBottom: "12px" }}>
               <div
+                className="footer-leader-name"
                 style={{
                   fontWeight: "700",
-                  color: "#f8fafc",
                   fontSize: "13.5px",
                   cursor: "pointer",
                   display: "flex",
@@ -126,12 +127,12 @@ export default function Footer({ openLogin }) {
                 <User size={14} style={{ color: "#34d399" }} />
                 <span>Onkar Holkar</span>
               </div>
-              <div style={{ fontSize: "11px", color: "#64748b", margin: "2px 0 4px" }}>Founder &amp; Director</div>
+              <div className="footer-leader-role" style={{ fontSize: "11px", margin: "2px 0 4px" }}>Founder &amp; Director</div>
               <div style={{ fontSize: "12px", display: "flex", flexDirection: "column", gap: "2px" }}>
-                <a href="tel:7057677873" style={{ color: "#94a3b8", fontSize: "12px", padding: "1px 0" }}>
+                <a href="tel:7057677873" className="footer-contact-sublink" style={{ fontSize: "12px", padding: "1px 0" }}>
                   📞 +91 7057677873
                 </a>
-                <a href="mailto:onkarholkar19@gmail.com" style={{ color: "#94a3b8", fontSize: "12px", padding: "1px 0" }}>
+                <a href="mailto:onkarholkar19@gmail.com" className="footer-contact-sublink" style={{ fontSize: "12px", padding: "1px 0" }}>
                   ✉️ onkarholkar19@gmail.com
                 </a>
               </div>
