@@ -1211,6 +1211,92 @@ body {
 
 
 /* ───────────────────────────────────────────
+   COMPLIANCE & FAIR PRACTICES CHARTER
+─────────────────────────────────────────── */
+.compliance-charter-section {
+  padding: 90px 6%;
+  background: linear-gradient(180deg, #02092c 0%, #030a2e 100%);
+}
+
+.compliance-charter-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 12px;
+}
+
+.compliance-charter-card {
+  background: linear-gradient(135deg, rgba(15, 23, 62, 0.95), rgba(5, 11, 32, 0.98));
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  border-radius: 28px;
+  padding: 48px 36px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+
+.compliance-charter-content {
+  max-width: 780px;
+}
+
+.compliance-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 100px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #34d399;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+
+.compliance-title {
+  font-size: clamp(24px, 3.5vw, 32px);
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.25;
+  margin-bottom: 0;
+}
+
+.compliance-sub {
+  margin-top: 16px;
+  color: #cbd5e1;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.compliance-features-grid {
+  margin-top: 32px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+}
+
+.compliance-feature-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.compliance-feature-text {
+  font-size: 13.5px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.compliance-feature-label {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.compliance-action-wrap {
+  margin-top: 36px;
+}
+
+
+/* ───────────────────────────────────────────
    TESTIMONIALS
 ─────────────────────────────────────────── */
 .testimonials-section {
@@ -2043,6 +2129,25 @@ footer {
 
   .service-grid, .savings-comparison-grid, .testimonial-grid { grid-template-columns: 1fr; }
 
+  .compliance-charter-section {
+    padding: 60px 4%;
+  }
+
+  .compliance-charter-card {
+    padding: 32px 20px;
+    border-radius: 20px;
+  }
+
+  .compliance-features-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .compliance-action-wrap button {
+    width: 100%;
+    justify-content: center;
+  }
+
   .footer-inner { flex-direction: column; gap: 36px; }
   .footer-cols { gap: 28px; }
   .footer-bottom { flex-direction: column; text-align: center; }
@@ -2053,6 +2158,23 @@ footer {
 @media (max-width: 480px) {
   .leadership-section {
     padding: 48px 4%;
+  }
+
+  .compliance-charter-section {
+    padding: 40px 3%;
+  }
+
+  .compliance-charter-card {
+    padding: 24px 16px;
+    border-radius: 16px;
+  }
+
+  .compliance-title {
+    font-size: 21px;
+  }
+
+  .compliance-sub {
+    font-size: 13.5px;
   }
 
   .founders-grid {
@@ -4518,27 +4640,61 @@ body.light {
   color: #475569;
 }
 
+[data-theme="light"] .leadership-section {
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%) !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .leadership-section .services-header h2,
+[data-theme="light"] .leadership-section h2 {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .leadership-section .services-sub {
+  color: #475569 !important;
+}
+
 [data-theme="light"] .founder-card {
-  background: #ffffff;
-  border-color: #e2e8f0;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05) !important;
 }
 
 [data-theme="light"] .founder-card:hover {
-  border-color: #c4b5fd;
-  box-shadow: 0 12px 32px rgba(124, 58, 237, 0.09);
+  border-color: #c4b5fd !important;
+  box-shadow: 0 12px 32px rgba(124, 58, 237, 0.09) !important;
+}
+
+[data-theme="light"] .founder-badge {
+  background: rgba(37, 99, 235, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.25) !important;
+  color: #1d4ed8 !important;
 }
 
 [data-theme="light"] .founder-card h3 {
-  color: #0f172a;
+  color: #0f172a !important;
 }
 
 [data-theme="light"] .founder-role {
-  color: #2563eb;
+  color: #2563eb !important;
 }
 
 [data-theme="light"] .founder-bio {
-  color: #475569;
+  color: #475569 !important;
+}
+
+[data-theme="light"] .founder-card .admin-login-shortcut,
+[data-theme="light"] .admin-login-shortcut {
+  background: #f1f5f9 !important;
+  border: 1px solid #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .founder-card .admin-login-shortcut:hover,
+[data-theme="light"] .admin-login-shortcut:hover {
+  background: #e2e8f0 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
 }
 
 [data-theme="light"] .testimonials-section {
@@ -4566,28 +4722,46 @@ body.light {
   color: #0f172a;
 }
 
+[data-theme="light"] .compliance-charter-section,
 [data-theme="light"] .compliance-section {
-  background: #f8fafc;
-  color: #0f172a;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+  color: #0f172a !important;
 }
 
+[data-theme="light"] .compliance-charter-card,
 [data-theme="light"] .compliance-card {
-  background: #ffffff;
-  border-color: #e2e8f0;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06) !important;
 }
 
-[data-theme="light"] .compliance-card:hover {
-  border-color: #a7f3d0;
-  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.08);
+[data-theme="light"] .compliance-badge {
+  background: rgba(16, 185, 129, 0.1) !important;
+  border: 1px solid rgba(16, 185, 129, 0.25) !important;
+  color: #059669 !important;
 }
 
+[data-theme="light"] .compliance-title,
 [data-theme="light"] .compliance-card h3 {
-  color: #0f172a;
+  color: #0f172a !important;
 }
 
-[data-theme="light"] .compliance-desc {
-  color: #475569;
+[data-theme="light"] .compliance-sub,
+[data-theme="light"] .compliance-desc,
+[data-theme="light"] .compliance-feature-text {
+  color: #475569 !important;
+}
+
+[data-theme="light"] .compliance-feature-label {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .enquiry-success-title {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .enquiry-success-desc {
+  color: #475569 !important;
 }
 
 [data-theme="light"] .faqs-section {

@@ -335,7 +335,7 @@ export default function HomePage({ openLogin }) {
                   <div className="service-tag">{s.tag}</div>
                   <div className="service-icon">{s.icon}</div>
                   <h3>{s.title}</h3>
-                  <p style={{ fontSize: "13.5px", color: "#94a3b8", lineHeight: 1.6 }}>{s.desc}</p>
+                  <p className="service-desc">{s.desc}</p>
                 </div>
                 <div className="card-learn" onClick={openLogin} style={{ cursor: "pointer" }}>
                   <span>Explore Capabilities &rarr;</span>
@@ -395,85 +395,55 @@ export default function HomePage({ openLogin }) {
       {/* ───────────────────────────────────────────────────────────
           6. COMPLIANCE & ZERO-TOLERANCE FAIR PRACTICES CHARTER
       ─────────────────────────────────────────────────────────── */}
-      <section className="section" id="compliance">
-        <div style={{ maxWidth: "1200px", margin: "auto", padding: "0 24px" }}>
-          <div
-            style={{
-              background: "linear-gradient(135deg, rgba(15, 23, 62, 0.9), rgba(5, 11, 32, 0.95))",
-              border: "1px solid rgba(99, 102, 241, 0.3)",
-              borderRadius: "28px",
-              padding: "48px 36px",
-              position: "relative",
-              overflow: "hidden"
-            }}
-          >
-            <div style={{ maxWidth: "780px" }}>
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  padding: "6px 14px",
-                  borderRadius: "100px",
-                  background: "rgba(16, 185, 129, 0.12)",
-                  border: "1px solid rgba(16, 185, 129, 0.3)",
-                  color: "#34d399",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  marginBottom: "20px"
-                }}
-              >
+      <section className="compliance-charter-section" id="compliance">
+        <div className="compliance-charter-container">
+          <div className="compliance-charter-card">
+            <div className="compliance-charter-content">
+              <div className="compliance-badge">
                 <ShieldCheck className="w-4 h-4" />
                 <span>Zero-Tolerance Fair Practices Code</span>
               </div>
 
-              <h2 style={{ fontSize: "32px", fontWeight: 800, color: "white", lineHeight: 1.25 }}>
+              <h2 className="compliance-title">
                 Protecting Your Lending Brand With Uncompromising Compliance
               </h2>
 
-              <p style={{ marginTop: "16px", color: "#cbd5e1", fontSize: "15px", lineHeight: 1.7 }}>
+              <p className="compliance-sub">
                 PayMagic strictly enforces RBI debt collection regulations through systemic code gates,
                 preventing illegal outreach and protecting borrowers against unfair practices.
               </p>
 
-              <div
-                style={{
-                  marginTop: "32px",
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-                  gap: "18px"
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
+              <div className="compliance-features-grid">
+                <div className="compliance-feature-item">
                   <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span style={{ fontSize: "13.5px", color: "#cbd5e1" }}>
-                    <strong style={{ color: "white" }}>Strict Calling Hours:</strong> System prohibits call initiation outside 08:00 to 19:00 IST.
+                  <span className="compliance-feature-text">
+                    <strong className="compliance-feature-label">Strict Calling Hours:</strong> System prohibits call initiation outside 08:00 to 19:00 IST.
                   </span>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
+                <div className="compliance-feature-item">
                   <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span style={{ fontSize: "13.5px", color: "#cbd5e1" }}>
-                    <strong style={{ color: "white" }}>Statutory Audio Notice:</strong> Telephony bridge announces mandatory recording disclosure to borrower.
+                  <span className="compliance-feature-text">
+                    <strong className="compliance-feature-label">Statutory Audio Notice:</strong> Telephony bridge announces mandatory recording disclosure to borrower.
                   </span>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
+                <div className="compliance-feature-item">
                   <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span style={{ fontSize: "13.5px", color: "#cbd5e1" }}>
-                    <strong style={{ color: "white" }}>Immutable Status Audit:</strong> All case status shifts committed in ACID DB transactions with timestamps.
+                  <span className="compliance-feature-text">
+                    <strong className="compliance-feature-label">Immutable Status Audit:</strong> All case status shifts committed in ACID DB transactions with timestamps.
                   </span>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
+                <div className="compliance-feature-item">
                   <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span style={{ fontSize: "13.5px", color: "#cbd5e1" }}>
-                    <strong style={{ color: "white" }}>Dispute Redressal:</strong> Dedicated workflow linking call recordings directly to complaints.
+                  <span className="compliance-feature-text">
+                    <strong className="compliance-feature-label">Dispute Redressal:</strong> Dedicated workflow linking call recordings directly to complaints.
                   </span>
                 </div>
               </div>
 
-              <div style={{ marginTop: "36px" }}>
+              <div className="compliance-action-wrap">
                 <button
                   className="primary-btn"
                   onClick={openLogin}
@@ -570,10 +540,10 @@ export default function HomePage({ openLogin }) {
                 >
                   <CheckCircle2 size={36} />
                 </div>
-                <h3 style={{ fontSize: "24px", fontWeight: 800, color: "white", marginBottom: "12px" }}>
+                <h3 className="enquiry-success-title" style={{ fontSize: "24px", fontWeight: 800, marginBottom: "12px" }}>
                   Consultation Request Received!
                 </h3>
-                <p style={{ color: "#94a3b8", fontSize: "14px", maxWidth: "480px", margin: "0 auto 24px", lineHeight: 1.6 }}>
+                <p className="enquiry-success-desc" style={{ fontSize: "14px", maxWidth: "480px", margin: "0 auto 24px", lineHeight: 1.6 }}>
                   Thank you for contacting PayMagic. Our Enterprise Recovery Specialist will review your institution's profile
                   and contact you within 4 business hours.
                 </p>
