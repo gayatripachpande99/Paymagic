@@ -2504,10 +2504,10 @@ export default function AgentDirectoryView() {
                           borderRadius: "9999px",
                           fontSize: "11px",
                           fontWeight: 700,
-                          border: "none",
+                          border: "1.5px solid #000000",
                           cursor: "pointer",
-                          backgroundColor: campaignForm.enableAutochurn ? "#059669" : "rgba(255, 255, 255, 0.1)",
-                          color: "#ffffff"
+                          backgroundColor: campaignForm.enableAutochurn ? "#34d399" : "#e2e8f0",
+                          color: "#000000"
                         }}
                       >
                         {campaignForm.enableAutochurn ? "ON" : "OFF"}
@@ -2524,10 +2524,10 @@ export default function AgentDirectoryView() {
                           borderRadius: "9999px",
                           fontSize: "11px",
                           fontWeight: 700,
-                          border: "none",
+                          border: "1.5px solid #000000",
                           cursor: "pointer",
-                          backgroundColor: campaignForm.enableIntensity ? "#059669" : "rgba(255, 255, 255, 0.1)",
-                          color: "#ffffff"
+                          backgroundColor: campaignForm.enableIntensity ? "#34d399" : "#e2e8f0",
+                          color: "#000000"
                         }}
                       >
                         {campaignForm.enableIntensity ? "ON" : "OFF"}
