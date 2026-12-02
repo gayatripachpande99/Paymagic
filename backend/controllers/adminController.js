@@ -377,6 +377,39 @@ export const createCampaign = async (req, res) => {
   }
 };
 
+export const updateCampaign = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body || {};
+    const list = memoryStore.campaigns || [];
+    const idx = list.findIndex(c => c.id === id || c.name === id);
+    if (idx === -1) {
+      return res.status(404).json({ success: false, message: "Campaign not found." });
+    }
+
+    const existing = list[idx];
+    const updated = {
+      ...existing,
+      ...updates,
+      status: updates.status || existing.status,
+      category: (updates.category || existing.category || "PREDICTIVE").toUpperCase(),
+      channel: (updates.channel || existing.channel || "CALL").toUpperCase(),
+      assigned_agents_count: updates.agentsCount !== undefined ? Number(updates.agentsCount) : existing.assigned_agents_count,
+      agentsCount: updates.agentsCount !== undefined ? Number(updates.agentsCount) : existing.agentsCount,
+      updated_at: new Date().toISOString()
+    };
+
+    memoryStore.campaigns[idx] = updated;
+    return res.status(200).json({
+      success: true,
+      message: "Campaign updated successfully.",
+      data: updated
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 export const allocateAccounts = async (req, res) => {
   try {
     const { case_ids, agent_ids, rule = "EQUAL_COUNT" } = req.body;
@@ -697,6 +730,51 @@ export const getIncentives = async (req, res) => {
     return res.status(200).json({
       success: true,
       data: memoryStore.incentive_programs || []
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+export const createIncentive = async (req, res) => {
+  try {
+    const {
+      name,
+      allocator,
+      allocatorName,
+      product,
+      bucket,
+      threshold,
+      criteria,
+      payoutType = "Percentage",
+      payoutValue = "2.5%"
+    } = req.body || {};
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: "Program Name is required." });
+    }
+
+    const newProgram = {
+      id: `inc_${uuidv4().substring(0, 8)}`,
+      name: name.trim(),
+      allocator: allocator || allocatorName || "BAJAJ FINSERVE",
+      product: product || "Personal Loan",
+      bucket: bucket || "Writeoff",
+      threshold: threshold || "20%",
+      criterias: criteria || `Collection >= ${threshold || "20%"} (${payoutValue})`,
+      payoutType,
+      payoutValue,
+      status: "Active",
+      created_at: new Date().toISOString()
+    };
+
+    if (!memoryStore.incentive_programs) memoryStore.incentive_programs = [];
+    memoryStore.incentive_programs.unshift(newProgram);
+
+    return res.status(201).json({
+      success: true,
+      message: "Incentive program created successfully.",
+      data: newProgram
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

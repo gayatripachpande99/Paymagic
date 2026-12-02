@@ -8,6 +8,7 @@ import {
   createAllocator,
   getCampaigns,
   createCampaign,
+  updateCampaign,
   uploadAllocationFile,
   allocateAccounts,
   getCampaignMembers,
@@ -18,6 +19,7 @@ import {
   getAnalytics,
   getTelephonyLogs,
   getIncentives,
+  createIncentive,
   exportReport,
   getFieldRecoveryData,
   reconcileCashHandover,
@@ -67,6 +69,7 @@ router.post("/allocators", createAllocator);
 router.post("/allocations/upload", uploadAllocationFile);
 router.get("/campaigns", getCampaigns);
 router.post("/campaigns", createCampaign);
+router.patch("/campaigns/:id", updateCampaign);
 router.get("/campaigns/:campaignId/members", getCampaignMembers);
 router.post("/campaigns/:campaignId/members", mapCampaignMembers);
 
@@ -77,6 +80,7 @@ router.get("/payments/ledger", getPaymentLedger);
 
 // Incentives (Architecture Section 14)
 router.get("/incentives", getIncentives);
+router.post("/incentives", createIncentive);
 
 // Regulatory & Statutory Reports (Architecture Section 15)
 router.post("/reports/export", exportReport);

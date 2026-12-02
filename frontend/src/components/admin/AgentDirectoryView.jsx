@@ -401,29 +401,29 @@ export default function AgentDirectoryView() {
     endDate: "2026-12-18"
   });
 
-  // Live database fetch for campaigns, allocators and allocations
+  // Live database fetch for campaigns, allocators, allocations, and incentives
   useEffect(() => {
     let isMounted = true;
     const fetchCampaignData = async () => {
       try {
-        const [campRes, allocRes, allocBatchRes] = await Promise.allSettled([
+        const [campRes, allocRes, allocBatchRes, incRes] = await Promise.allSettled([
           api.get("/admin/campaigns"),
           api.get("/admin/allocators"),
-          api.get("/admin/allocations")
+          api.get("/admin/allocations"),
+          api.get("/admin/incentives")
         ]);
         if (isMounted) {
           if (campRes.status === "fulfilled" && campRes.value?.data && Array.isArray(campRes.value.data) && campRes.value.data.length > 0) {
-            setCampaigns(prev => {
-              const existingNames = new Set(prev.map(c => c.name));
-              const incoming = campRes.value.data.filter(c => !existingNames.has(c.name));
-              return [...incoming, ...prev];
-            });
+            setCampaigns(campRes.value.data);
           }
           if (allocRes.status === "fulfilled" && allocRes.value?.data && Array.isArray(allocRes.value.data)) {
             setAllocatorOptions(allocRes.value.data);
           }
           if (allocBatchRes.status === "fulfilled" && allocBatchRes.value?.data && Array.isArray(allocBatchRes.value.data)) {
             setAllocationOptions(allocBatchRes.value.data);
+          }
+          if (incRes.status === "fulfilled" && incRes.value?.data && Array.isArray(incRes.value.data)) {
+            setIncentivePrograms(incRes.value.data);
           }
         }
       } catch (err) {
@@ -519,6 +519,82 @@ export default function AgentDirectoryView() {
   // ── 4. INCENTIVES SUB-TAB STATE ──
   const [searchIncentive, setSearchIncentive] = useState("");
   const [showNewProgramModal, setShowNewProgramModal] = useState(false);
+  const [incentivePrograms, setIncentivePrograms] = useState([]);
+  const [isSubmittingIncentive, setIsSubmittingIncentive] = useState(false);
+  const [incentiveError, setIncentiveError] = useState("");
+  const [incentiveForm, setIncentiveForm] = useState({
+    name: "",
+    allocator: "BAJAJ FINSERVE",
+    product: "Personal Loan",
+    bucket: "Writeoff",
+    threshold: "20%",
+    criteria: ""
+  });
+
+  // Campaign Configure Modal state
+  const [editingCampaign, setEditingCampaign] = useState(null);
+  const [isUpdatingCampaign, setIsUpdatingCampaign] = useState(false);
+
+  const handleCreateIncentiveSubmit = async (e) => {
+    e.preventDefault();
+    if (!incentiveForm.name.trim()) {
+      setIncentiveError("Program Name is required.");
+      return;
+    }
+    try {
+      setIsSubmittingIncentive(true);
+      setIncentiveError("");
+      const res = await api.post("/admin/incentives", {
+        name: incentiveForm.name.trim(),
+        allocator: incentiveForm.allocator,
+        product: incentiveForm.product,
+        bucket: incentiveForm.bucket,
+        threshold: incentiveForm.threshold,
+        criteria: incentiveForm.criteria.trim() || `Collection >= ${incentiveForm.threshold || "20%"}`
+      });
+      if (res?.data) {
+        setIncentivePrograms((prev) => [res.data, ...prev]);
+      }
+      setShowNewProgramModal(false);
+      setIncentiveForm({
+        name: "",
+        allocator: fallbackAllocators[0]?.name || "BAJAJ FINSERVE",
+        product: "Personal Loan",
+        bucket: "Writeoff",
+        threshold: "20%",
+        criteria: ""
+      });
+    } catch (err) {
+      setIncentiveError(err?.message || "Failed to save incentive program.");
+    } finally {
+      setIsSubmittingIncentive(false);
+    }
+  };
+
+  const handleUpdateCampaignSubmit = async (e) => {
+    e.preventDefault();
+    if (!editingCampaign) return;
+    try {
+      setIsUpdatingCampaign(true);
+      const idOrName = editingCampaign.id || editingCampaign.name;
+      const res = await api.patch(`/admin/campaigns/${encodeURIComponent(idOrName)}`, {
+        status: editingCampaign.status,
+        category: editingCampaign.category,
+        agentsCount: Number(editingCampaign.agentsCount) || 4,
+        contactability: editingCampaign.contactability,
+        lob: editingCampaign.lob
+      });
+      const updated = res?.data || editingCampaign;
+      setCampaigns((prev) =>
+        prev.map((c) => ((c.id && c.id === updated.id) || c.name === updated.name ? { ...c, ...updated } : c))
+      );
+      setEditingCampaign(null);
+    } catch (err) {
+      console.error("Failed to update campaign:", err);
+    } finally {
+      setIsUpdatingCampaign(false);
+    }
+  };
 
   const filteredAgents = agentsList.filter((a) => {
     const matchesSearch =
@@ -535,6 +611,32 @@ export default function AgentDirectoryView() {
     (c.lob || "").toLowerCase().includes(searchCampaign.toLowerCase()) ||
     (c.category || "").toLowerCase().includes(searchCampaign.toLowerCase())
   );
+
+  const filteredIncentives = incentivePrograms.filter((p) =>
+    (p.name || "").toLowerCase().includes(searchIncentive.toLowerCase()) ||
+    (p.allocator || "").toLowerCase().includes(searchIncentive.toLowerCase()) ||
+    (p.product || "").toLowerCase().includes(searchIncentive.toLowerCase()) ||
+    (p.bucket || "").toLowerCase().includes(searchIncentive.toLowerCase())
+  );
+
+  const ungroupedAgents = agentsList.filter(
+    (a) => !a.campaign || a.campaign === "-" || a.campaign === "Unassigned"
+  );
+  const onlineAgentsCount = agentsList.filter((a) => a.presence === "ONLINE").length;
+  const unallocatedAgentsCount = ungroupedAgents.length;
+  const activeCampaignsCount = campaigns.filter((c) => (c.status || "").toLowerCase() === "running").length;
+
+  const derivedAgentGroups = campaigns
+    .map((c) => ({
+      groupName: c.name,
+      agentsCount: c.agentsCount || agentsList.filter((a) => (a.campaign || "").includes(c.name)).length || 0,
+      collectionsPct: c.contactability && c.contactability !== "-" ? c.contactability : "0.0%",
+      campaign: c.name
+    }))
+    .filter((g) =>
+      g.groupName.toLowerCase().includes(searchGroup.toLowerCase()) ||
+      g.campaign.toLowerCase().includes(searchGroup.toLowerCase())
+    );
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
@@ -1215,7 +1317,7 @@ export default function AgentDirectoryView() {
               }}
             >
               <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Total Agents</span>
-              <div style={{ fontSize: "24px", fontWeight: 800, color: "#ffffff", marginTop: "2px" }}>4</div>
+              <div style={{ fontSize: "24px", fontWeight: 800, color: "#ffffff", marginTop: "2px" }}>{agentsList.length}</div>
             </div>
             <div
               style={{
@@ -1226,7 +1328,7 @@ export default function AgentDirectoryView() {
               }}
             >
               <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Online Agents</span>
-              <div style={{ fontSize: "24px", fontWeight: 800, color: "#34d399", marginTop: "2px" }}>0</div>
+              <div style={{ fontSize: "24px", fontWeight: 800, color: "#34d399", marginTop: "2px" }}>{onlineAgentsCount}</div>
             </div>
             <div
               style={{
@@ -1237,7 +1339,7 @@ export default function AgentDirectoryView() {
               }}
             >
               <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Unallocated Agents</span>
-              <div style={{ fontSize: "24px", fontWeight: 800, color: "#fbbf24", marginTop: "2px" }}>0</div>
+              <div style={{ fontSize: "24px", fontWeight: 800, color: "#fbbf24", marginTop: "2px" }}>{unallocatedAgentsCount}</div>
             </div>
             <div
               style={{
@@ -1294,7 +1396,7 @@ export default function AgentDirectoryView() {
                 boxShadow: groupSubTab === "ungrouped" ? "0 2px 4px rgba(29, 78, 216, 0.3)" : "none"
               }}
             >
-              2. Ungrouped Agents (1)
+              2. Ungrouped Agents ({ungroupedAgents.length})
             </button>
           </div>
 
@@ -1320,7 +1422,7 @@ export default function AgentDirectoryView() {
                     type="text"
                     value={searchGroup}
                     onChange={(e) => setSearchGroup(e.target.value)}
-                    placeholder="Search account number, name or mobile..."
+                    placeholder="Search group or campaign..."
                     style={{
                       paddingLeft: "36px",
                       paddingRight: "14px",
@@ -1350,28 +1452,39 @@ export default function AgentDirectoryView() {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
-                      <td style={{ padding: "14px", fontWeight: 600, color: "#ffffff" }}>Bajaj Rural Telecalling Alpha</td>
-                      <td style={{ padding: "14px", fontWeight: 700, color: "#ffffff" }}>3</td>
-                      <td style={{ padding: "14px", fontWeight: 700, color: "#34d399" }}>28.4%</td>
-                      <td style={{ padding: "14px", color: "#cbd5e1", fontWeight: 500 }}>RURAL-BAJAJ-Nov-2026-FINAL-DATA</td>
-                      <td style={{ padding: "14px", textAlign: "right" }}>
-                        <button
-                          style={{
-                            padding: "6px 12px",
-                            borderRadius: "6px",
-                            backgroundColor: "rgba(255, 255, 255, 0.08)",
-                            color: "#ffffff",
-                            fontSize: "12px",
-                            fontWeight: 600,
-                            border: "none",
-                            cursor: "pointer"
-                          }}
-                        >
-                          Manage Group
-                        </button>
-                      </td>
-                    </tr>
+                    {derivedAgentGroups.length > 0 ? (
+                      derivedAgentGroups.map((grp, gIdx) => (
+                        <tr key={gIdx} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
+                          <td style={{ padding: "14px", fontWeight: 600, color: "#ffffff" }}>{grp.groupName}</td>
+                          <td style={{ padding: "14px", fontWeight: 700, color: "#ffffff" }}>{grp.agentsCount}</td>
+                          <td style={{ padding: "14px", fontWeight: 700, color: "#34d399" }}>{grp.collectionsPct}</td>
+                          <td style={{ padding: "14px", color: "#cbd5e1", fontWeight: 500 }}>{grp.campaign}</td>
+                          <td style={{ padding: "14px", textAlign: "right" }}>
+                            <button
+                              onClick={() => setAgentSubTab("campaign")}
+                              style={{
+                                padding: "6px 12px",
+                                borderRadius: "6px",
+                                backgroundColor: "rgba(255, 255, 255, 0.08)",
+                                color: "#ffffff",
+                                fontSize: "12px",
+                                fontWeight: 600,
+                                border: "none",
+                                cursor: "pointer"
+                              }}
+                            >
+                              Manage Group
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="5" style={{ padding: "32px 14px", textAlign: "center", color: "#94a3b8" }}>
+                          No agent groups matched your search.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1408,22 +1521,30 @@ export default function AgentDirectoryView() {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
-                      <td style={{ padding: "14px", fontWeight: 600, color: "#ffffff" }}>Manisha Shete</td>
-                      <td style={{ padding: "14px", fontFamily: "monospace", color: "#94a3b8" }}>6ad891176be37f003bc8c01f</td>
-                      <td style={{ padding: "14px", fontFamily: "monospace", color: "#94a3b8" }}>PM2610MS0004</td>
-                      <td style={{ padding: "14px", fontFamily: "monospace", color: "#ffffff", fontWeight: 600 }}>9359060141</td>
-                      <td style={{ padding: "14px", color: "#cbd5e1" }}>Consumer Durable</td>
-                      <td style={{ padding: "14px" }}>
-                        <span style={{ padding: "2px 8px", borderRadius: "4px", fontSize: "10px", fontWeight: 700, backgroundColor: "rgba(245, 158, 11, 0.15)", color: "#f59e0b", border: "1px solid rgba(245, 158, 11, 0.3)" }}>
-                          Writeoff
-                        </span>
-                      </td>
-                      <td style={{ padding: "14px", color: "#ffffff", fontWeight: 500 }}>Freshar</td>
-                      <td style={{ padding: "14px", color: "#94a3b8", maxWidth: "300px", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        RURAL-BAJAJ-Nov-2026-FINAL-DATA, URBAN BAJAJ-NOV-2026, no Use
-                      </td>
-                    </tr>
+                    {ungroupedAgents.length > 0 ? (
+                      ungroupedAgents.map((agent, aIdx) => (
+                        <tr key={agent.id || aIdx} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
+                          <td style={{ padding: "14px", fontWeight: 600, color: "#ffffff" }}>{agent.name}</td>
+                          <td style={{ padding: "14px", fontFamily: "monospace", color: "#94a3b8" }}>{agent.yucollectId}</td>
+                          <td style={{ padding: "14px", fontFamily: "monospace", color: "#94a3b8" }}>{agent.agencyEmployeeId}</td>
+                          <td style={{ padding: "14px", fontFamily: "monospace", color: "#ffffff", fontWeight: 600 }}>{agent.contact}</td>
+                          <td style={{ padding: "14px", color: "#cbd5e1" }}>{agent.product || "-"}</td>
+                          <td style={{ padding: "14px" }}>
+                            <span style={{ padding: "2px 8px", borderRadius: "4px", fontSize: "10px", fontWeight: 700, backgroundColor: "rgba(245, 158, 11, 0.15)", color: "#f59e0b", border: "1px solid rgba(245, 158, 11, 0.3)" }}>
+                              {agent.bucket || "-"}
+                            </span>
+                          </td>
+                          <td style={{ padding: "14px", color: "#ffffff", fontWeight: 500 }}>{agent.experience || "-"}</td>
+                          <td style={{ padding: "14px", color: "#94a3b8" }}>{agent.campaign || "Unassigned"}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="8" style={{ padding: "32px 14px", textAlign: "center", color: "#94a3b8" }}>
+                          All active agents are mapped to campaigns.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1467,15 +1588,15 @@ export default function AgentDirectoryView() {
             >
               <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.06)" }}>
                 <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Total Agents</span>
-                <div style={{ fontSize: "20px", fontWeight: 800, color: "#ffffff", marginTop: "2px" }}>4</div>
+                <div style={{ fontSize: "20px", fontWeight: 800, color: "#ffffff", marginTop: "2px" }}>{agentsList.length}</div>
               </div>
               <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.06)" }}>
                 <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Online Agents</span>
-                <div style={{ fontSize: "20px", fontWeight: 800, color: "#34d399", marginTop: "2px" }}>0</div>
+                <div style={{ fontSize: "20px", fontWeight: 800, color: "#34d399", marginTop: "2px" }}>{onlineAgentsCount}</div>
               </div>
               <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.06)" }}>
                 <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Unallocated Agents</span>
-                <div style={{ fontSize: "20px", fontWeight: 800, color: "#fbbf24", marginTop: "2px" }}>0</div>
+                <div style={{ fontSize: "20px", fontWeight: 800, color: "#fbbf24", marginTop: "2px" }}>{unallocatedAgentsCount}</div>
               </div>
               <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.06)" }}>
                 <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Nil Allocated</span>
@@ -1483,11 +1604,11 @@ export default function AgentDirectoryView() {
               </div>
               <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.06)" }}>
                 <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Total Campaigns</span>
-                <div style={{ fontSize: "20px", fontWeight: 800, color: "#60a5fa", marginTop: "2px" }}>8</div>
+                <div style={{ fontSize: "20px", fontWeight: 800, color: "#60a5fa", marginTop: "2px" }}>{campaigns.length}</div>
               </div>
               <div style={{ padding: "12px 14px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.06)" }}>
                 <span style={{ fontSize: "11px", color: "#94a3b8", display: "block" }}>Active Campaigns</span>
-                <div style={{ fontSize: "20px", fontWeight: 800, color: "#34d399", marginTop: "2px" }}>8</div>
+                <div style={{ fontSize: "20px", fontWeight: 800, color: "#34d399", marginTop: "2px" }}>{activeCampaignsCount}</div>
               </div>
             </div>
           </div>
@@ -1605,6 +1726,7 @@ export default function AgentDirectoryView() {
                       </td>
                       <td style={{ padding: "14px", textAlign: "right" }}>
                         <button
+                          onClick={() => setEditingCampaign({ ...camp })}
                           style={{
                             padding: "4px 10px",
                             borderRadius: "6px",
@@ -1731,11 +1853,32 @@ export default function AgentDirectoryView() {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td colSpan="6" style={{ padding: "48px 14px", textAlign: "center", color: "#94a3b8", fontWeight: 500 }}>
-                      No data
-                    </td>
-                  </tr>
+                  {filteredIncentives.length > 0 ? (
+                    filteredIncentives.map((prog, pIdx) => (
+                      <tr key={prog.id || pIdx} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
+                        <td style={{ padding: "14px", fontWeight: 600, color: "#ffffff" }}>{prog.name}</td>
+                        <td style={{ padding: "14px", color: "#cbd5e1" }}>{prog.allocator}</td>
+                        <td style={{ padding: "14px", color: "#cbd5e1" }}>{prog.product}</td>
+                        <td style={{ padding: "14px" }}>
+                          <span style={{ padding: "2px 8px", borderRadius: "4px", fontSize: "10px", fontWeight: 700, backgroundColor: "rgba(245, 158, 11, 0.15)", color: "#f59e0b", border: "1px solid rgba(245, 158, 11, 0.3)" }}>
+                            {prog.bucket}
+                          </span>
+                        </td>
+                        <td style={{ padding: "14px", color: "#34d399", fontWeight: 600 }}>{prog.criterias || prog.threshold}</td>
+                        <td style={{ padding: "14px", textAlign: "right" }}>
+                          <span style={{ padding: "2px 8px", borderRadius: "4px", fontSize: "10px", fontWeight: 700, backgroundColor: "rgba(16, 185, 129, 0.15)", color: "#34d399" }}>
+                            {prog.status || "Active"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="6" style={{ padding: "48px 14px", textAlign: "center", color: "#94a3b8", fontWeight: 500 }}>
+                        No incentive programs configured yet. Click "+ New Program" to create one.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -2334,6 +2477,107 @@ export default function AgentDirectoryView() {
         </div>
       )}
 
+      {/* ── CONFIGURE CAMPAIGN MODAL ── */}
+      {editingCampaign && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 50,
+            backgroundColor: "rgba(0, 0, 0, 0.75)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px"
+          }}
+          onClick={() => setEditingCampaign(null)}
+        >
+          <div
+            className="modal-container"
+            style={{
+              width: "100%",
+              maxWidth: "480px",
+              backgroundColor: "#051336",
+              border: "1px solid rgba(255, 255, 255, 0.12)",
+              borderRadius: "16px",
+              padding: "24px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "16px",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.8)"
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid rgba(255, 255, 255, 0.08)", paddingBottom: "12px" }}>
+              <h4 style={{ fontWeight: 700, fontSize: "16px", color: "#ffffff", margin: 0 }}>
+                Configure: {editingCampaign.name}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setEditingCampaign(null)}
+                style={{ padding: "4px", borderRadius: "6px", backgroundColor: "transparent", border: "none", color: "#94a3b8", cursor: "pointer" }}
+              >
+                <XCircle style={{ width: "18px", height: "18px" }} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateCampaignSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px", fontSize: "12px" }}>
+              <div>
+                <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", display: "block", marginBottom: "4px" }}>Status</label>
+                <select
+                  value={editingCampaign.status || "Running"}
+                  onChange={(e) => setEditingCampaign({ ...editingCampaign, status: e.target.value })}
+                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.12)", color: "#ffffff", outline: "none" }}
+                >
+                  <option value="Running">Running</option>
+                  <option value="Paused">Paused</option>
+                  <option value="Completed">Completed</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", display: "block", marginBottom: "4px" }}>Dialer Category</label>
+                <select
+                  value={editingCampaign.category || "PREDICTIVE"}
+                  onChange={(e) => setEditingCampaign({ ...editingCampaign, category: e.target.value })}
+                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.12)", color: "#ffffff", outline: "none" }}
+                >
+                  <option value="PREDICTIVE">PREDICTIVE</option>
+                  <option value="PROGRESSIVE">PROGRESSIVE</option>
+                  <option value="PREVIEW">PREVIEW</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", display: "block", marginBottom: "4px" }}>Assigned Agents Count</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={editingCampaign.agentsCount || 4}
+                  onChange={(e) => setEditingCampaign({ ...editingCampaign, agentsCount: e.target.value })}
+                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.12)", color: "#ffffff", outline: "none", boxSizing: "border-box" }}
+                />
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "8px" }}>
+                <button
+                  type="button"
+                  onClick={() => setEditingCampaign(null)}
+                  style={{ padding: "8px 16px", borderRadius: "10px", backgroundColor: "rgba(255, 255, 255, 0.08)", color: "#ffffff", fontWeight: 700, fontSize: "12px", border: "none", cursor: "pointer" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdatingCampaign}
+                  style={{ padding: "8px 16px", borderRadius: "10px", backgroundColor: "#1d4ed8", color: "#ffffff", fontWeight: 700, fontSize: "12px", border: "none", cursor: "pointer" }}
+                >
+                  {isUpdatingCampaign ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* ── NEW INCENTIVE PROGRAM MODAL ── */}
       {showNewProgramModal && (
         <div
@@ -2351,13 +2595,14 @@ export default function AgentDirectoryView() {
           onClick={() => setShowNewProgramModal(false)}
         >
           <div
+            className="modal-container"
             style={{
               width: "100%",
-              maxWidth: "460px",
+              maxWidth: "500px",
               backgroundColor: "#051336",
               border: "1px solid rgba(255, 255, 255, 0.12)",
               borderRadius: "16px",
-              padding: "20px",
+              padding: "24px",
               display: "flex",
               flexDirection: "column",
               gap: "16px",
@@ -2368,16 +2613,25 @@ export default function AgentDirectoryView() {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <h4 style={{ fontWeight: 700, fontSize: "16px", color: "#ffffff", margin: 0 }}>Configure Incentive Program</h4>
               <button
+                type="button"
                 onClick={() => setShowNewProgramModal(false)}
                 style={{ padding: "4px", borderRadius: "6px", backgroundColor: "transparent", border: "none", color: "#94a3b8", cursor: "pointer" }}
               >
                 <XCircle style={{ width: "18px", height: "18px" }} />
               </button>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px", fontSize: "12px" }}>
+            {incentiveError && (
+              <div style={{ padding: "8px 12px", borderRadius: "8px", backgroundColor: "rgba(239, 68, 68, 0.15)", color: "#f87171", fontSize: "12px" }}>
+                {incentiveError}
+              </div>
+            )}
+            <form onSubmit={handleCreateIncentiveSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px", fontSize: "12px" }}>
               <input
                 type="text"
-                placeholder="Program Name"
+                required
+                value={incentiveForm.name}
+                onChange={(e) => setIncentiveForm({ ...incentiveForm, name: e.target.value })}
+                placeholder="Program Name *"
                 style={{
                   width: "100%",
                   padding: "10px 14px",
@@ -2390,9 +2644,59 @@ export default function AgentDirectoryView() {
                   boxSizing: "border-box"
                 }}
               />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <select
+                  value={incentiveForm.allocator}
+                  onChange={(e) => setIncentiveForm({ ...incentiveForm, allocator: e.target.value })}
+                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.1)", color: "#ffffff", outline: "none" }}
+                >
+                  {fallbackAllocators.map((a) => (
+                    <option key={a.id} value={a.name}>{a.name}</option>
+                  ))}
+                </select>
+                <select
+                  value={incentiveForm.product}
+                  onChange={(e) => setIncentiveForm({ ...incentiveForm, product: e.target.value })}
+                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.1)", color: "#ffffff", outline: "none" }}
+                >
+                  {PRODUCT_OPTIONS.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <select
+                  value={incentiveForm.bucket}
+                  onChange={(e) => setIncentiveForm({ ...incentiveForm, bucket: e.target.value })}
+                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.1)", color: "#ffffff", outline: "none" }}
+                >
+                  {BUCKET_OPTIONS.map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={incentiveForm.threshold}
+                  onChange={(e) => setIncentiveForm({ ...incentiveForm, threshold: e.target.value })}
+                  placeholder="Target Threshold (e.g. 20%)"
+                  style={{
+                    width: "100%",
+                    padding: "10px 14px",
+                    borderRadius: "10px",
+                    backgroundColor: "#020921",
+                    border: "1px solid rgba(255, 255, 255, 0.1)",
+                    color: "#ffffff",
+                    fontSize: "12px",
+                    outline: "none",
+                    boxSizing: "border-box"
+                  }}
+                />
+              </div>
               <input
                 type="text"
-                placeholder="Target Collection Threshold (%)"
+                value={incentiveForm.criteria}
+                onChange={(e) => setIncentiveForm({ ...incentiveForm, criteria: e.target.value })}
+                placeholder="Payout Criteria (e.g. 2.5% on >20% collection)"
                 style={{
                   width: "100%",
                   padding: "10px 14px",
@@ -2405,21 +2709,23 @@ export default function AgentDirectoryView() {
                   boxSizing: "border-box"
                 }}
               />
-            </div>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
-              <button
-                onClick={() => setShowNewProgramModal(false)}
-                style={{ padding: "8px 16px", borderRadius: "10px", backgroundColor: "rgba(255, 255, 255, 0.08)", color: "#ffffff", fontWeight: 700, fontSize: "12px", border: "none", cursor: "pointer" }}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => setShowNewProgramModal(false)}
-                style={{ padding: "8px 16px", borderRadius: "10px", backgroundColor: "#1d4ed8", color: "#ffffff", fontWeight: 700, fontSize: "12px", border: "none", cursor: "pointer" }}
-              >
-                Save Program
-              </button>
-            </div>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "4px" }}>
+                <button
+                  type="button"
+                  onClick={() => setShowNewProgramModal(false)}
+                  style={{ padding: "8px 16px", borderRadius: "10px", backgroundColor: "rgba(255, 255, 255, 0.08)", color: "#ffffff", fontWeight: 700, fontSize: "12px", border: "none", cursor: "pointer" }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingIncentive}
+                  style={{ padding: "8px 16px", borderRadius: "10px", backgroundColor: "#1d4ed8", color: "#ffffff", fontWeight: 700, fontSize: "12px", border: "none", cursor: "pointer" }}
+                >
+                  {isSubmittingIncentive ? "Saving..." : "Save Program"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
