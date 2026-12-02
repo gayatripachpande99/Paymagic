@@ -206,6 +206,13 @@ export const getCases = async (req, res) => {
   }
 };
 
+const DEFAULT_ALLOCATOR_CALLER_IDS = {
+  alloc_bajaj: ["+91 20 6712 4401", "+91 20 6712 4402", "+91 70381 55166"],
+  alloc_punewala: ["+91 20 6712 8810", "+91 77678 96125"],
+  alloc_hdfc: ["+91 22 6160 6161", "+91 98234 56789"],
+  alloc_unity: ["+91 22 6890 1200", "+91 80800 03116"]
+};
+
 export const getAllocators = async (req, res) => {
   try {
     const list = (memoryStore.allocators || []).map(a => ({
@@ -217,6 +224,9 @@ export const getAllocators = async (req, res) => {
       company: a.company || "PayMagic PVT LTD",
       badge: (a.name || "A").charAt(0).toUpperCase(),
       badgeColor: a.id === "alloc_punewala" ? "bg-amber-600" : a.id === "alloc_hdfc" ? "bg-indigo-600" : "bg-blue-600",
+      callerIds: Array.isArray(a.callerIds) && a.callerIds.length > 0
+        ? a.callerIds
+        : (DEFAULT_ALLOCATOR_CALLER_IDS[a.id] || ["+91 70381 55166"]),
       active_cases_count: a.active_cases_count || 0,
       total_portfolio_amount: a.total_portfolio_amount || 0,
       created_at: a.created_at || new Date().toISOString()
@@ -225,6 +235,40 @@ export const getAllocators = async (req, res) => {
     return res.status(200).json({
       success: true,
       data: list
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+export const updateAllocatorCallerIds = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { callerIds, addNumber } = req.body || {};
+    memoryStore.allocators = memoryStore.allocators || [];
+    const idx = memoryStore.allocators.findIndex(a => a.id === id);
+
+    if (idx === -1) {
+      return res.status(404).json({ success: false, message: "Allocator not found." });
+    }
+
+    const currentIds = Array.isArray(memoryStore.allocators[idx].callerIds) && memoryStore.allocators[idx].callerIds.length > 0
+      ? [...memoryStore.allocators[idx].callerIds]
+      : [...(DEFAULT_ALLOCATOR_CALLER_IDS[id] || ["+91 70381 55166"])];
+
+    let nextIds = currentIds;
+    if (Array.isArray(callerIds)) {
+      nextIds = callerIds;
+    } else if (addNumber && String(addNumber).trim()) {
+      const cleanNum = String(addNumber).trim();
+      if (!nextIds.includes(cleanNum)) nextIds.push(cleanNum);
+    }
+
+    memoryStore.allocators[idx].callerIds = nextIds;
+    return res.status(200).json({
+      success: true,
+      message: "Allocator Caller IDs updated.",
+      data: { id, callerIds: nextIds }
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -316,7 +360,14 @@ export const createCampaign = async (req, res) => {
       agents_count,
       agentsCount,
       contactability,
-      status = "Running"
+      status = "Running",
+      workingDays = ["MON", "TUE", "WED", "THU", "FRI", "SAT"],
+      ringTimeSeconds = null,
+      ratio = null,
+      autoDisposeWrapupTime = null,
+      callerIds = [],
+      enableAutochurn = false,
+      enableIntensity = false
     } = req.body || {};
 
     if (!name) {
@@ -360,6 +411,13 @@ export const createCampaign = async (req, res) => {
       completedAutochurns: 0,
       ptp_count: 0,
       collected_amount: 0,
+      workingDays,
+      ringTimeSeconds: ringTimeSeconds !== null ? Number(ringTimeSeconds) : null,
+      ratio: ratio !== null && ratio !== "" ? Number(ratio) : null,
+      autoDisposeWrapupTime: autoDisposeWrapupTime !== null ? Number(autoDisposeWrapupTime) : null,
+      callerIds: Array.isArray(callerIds) ? callerIds : [],
+      enableAutochurn: Boolean(enableAutochurn),
+      enableIntensity: Boolean(enableIntensity),
       status: status,
       created_at: new Date().toISOString()
     };

@@ -6,6 +6,7 @@ import {
   getCaseDetails,
   getAllocators,
   createAllocator,
+  updateAllocatorCallerIds,
   getCampaigns,
   createCampaign,
   updateCampaign,
@@ -66,6 +67,7 @@ router.post("/allocations/unsubscribe", unsubscribeAccountsFromAllocation);
 router.post("/allocations/assign", assignAllocationToAllocator);
 router.get("/allocators", getAllocators);
 router.post("/allocators", createAllocator);
+router.patch("/allocators/:id/caller-ids", updateAllocatorCallerIds);
 router.post("/allocations/upload", uploadAllocationFile);
 router.get("/campaigns", getCampaigns);
 router.post("/campaigns", createCampaign);

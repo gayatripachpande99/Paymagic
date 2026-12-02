@@ -385,7 +385,14 @@ export default function AgentDirectoryView() {
 
   const [campaignForm, setCampaignForm] = useState({
     name: "",
-    category: "PREDICTIVE",
+    category: "",
+    workingDays: ["MON", "TUE", "WED", "THU", "FRI", "SAT"],
+    ringTimeSeconds: "30",
+    ratio: "",
+    autoDisposeWrapupTime: "15",
+    callerIds: [],
+    enableAutochurn: false,
+    enableIntensity: false,
     allocatorId: "alloc_bajaj",
     allocatorName: "BAJAJ FINSERVE",
     allocationId: "batch_bajaj_nov_2026",
@@ -400,6 +407,8 @@ export default function AgentDirectoryView() {
     startDate: "2026-11-18",
     endDate: "2026-12-18"
   });
+  const [newCallerIdInput, setNewCallerIdInput] = useState("");
+  const [isSavingCallerId, setIsSavingCallerId] = useState(false);
 
   // Live database fetch for campaigns, allocators, allocations, and incentives
   useEffect(() => {
@@ -436,10 +445,10 @@ export default function AgentDirectoryView() {
 
   // Fallback options for allocators and allocations if database is initializing
   const fallbackAllocators = allocatorOptions.length > 0 ? allocatorOptions : [
-    { id: "alloc_bajaj", name: "BAJAJ FINSERVE" },
-    { id: "alloc_punewala", name: "PUNEWALA" },
-    { id: "alloc_hdfc", name: "HDFC" },
-    { id: "alloc_unity", name: "UNITY" }
+    { id: "alloc_bajaj", name: "BAJAJ FINSERVE", callerIds: ["+91 20 6712 4401", "+91 20 6712 4402", "+91 70381 55166"] },
+    { id: "alloc_punewala", name: "PUNEWALA", callerIds: ["+91 20 6712 8810", "+91 77678 96125"] },
+    { id: "alloc_hdfc", name: "HDFC", callerIds: ["+91 22 6160 6161", "+91 98234 56789"] },
+    { id: "alloc_unity", name: "UNITY", callerIds: ["+91 22 6890 1200", "+91 80800 03116"] }
   ];
 
   const fallbackAllocations = allocationOptions.length > 0 ? allocationOptions : [
@@ -448,11 +457,71 @@ export default function AgentDirectoryView() {
     { id: "batch_unity_writeoff", name: "Unity Writeoff Personal Loan", allocator_id: "alloc_unity", total_accounts: 117 }
   ];
 
+  const activeSelectedAllocator = fallbackAllocators.find(a => a.id === campaignForm.allocatorId) || fallbackAllocators[0];
+  const availableCallerIds = activeSelectedAllocator?.callerIds || ["+91 70381 55166"];
+
+  const handleAddCallerIdToAllocator = async () => {
+    const cleanNum = newCallerIdInput.trim();
+    if (!cleanNum || !campaignForm.allocatorId) return;
+    try {
+      setIsSavingCallerId(true);
+      const res = await api.patch(`/admin/allocators/${campaignForm.allocatorId}/caller-ids`, { addNumber: cleanNum });
+      const updatedIds = res?.data?.callerIds || [...availableCallerIds, cleanNum];
+      setAllocatorOptions(prev => {
+        const base = prev.length > 0 ? prev : fallbackAllocators;
+        return base.map(a => a.id === campaignForm.allocatorId ? { ...a, callerIds: updatedIds } : a);
+      });
+      setCampaignForm(prev => ({
+        ...prev,
+        callerIds: prev.callerIds.includes(cleanNum) ? prev.callerIds : [...prev.callerIds, cleanNum]
+      }));
+      setNewCallerIdInput("");
+    } catch (err) {
+      console.error("Failed to assign caller ID:", err);
+    } finally {
+      setIsSavingCallerId(false);
+    }
+  };
+
   const handleCreateCampaignSubmit = async (e) => {
     e.preventDefault();
     if (!campaignForm.name.trim()) {
       setCampaignError("Campaign Name is required.");
       return;
+    }
+    if (!campaignForm.category) {
+      setCampaignError("Campaign Type is required.");
+      return;
+    }
+    if (campaignForm.workingDays.length === 0) {
+      setCampaignError("Please select at least one working day.");
+      return;
+    }
+    if (campaignForm.category === "PREDICTIVE") {
+      if (!campaignForm.ringTimeSeconds || Number(campaignForm.ringTimeSeconds) <= 0) {
+        setCampaignError("Ring Time (Seconds) is required for Predictive campaigns.");
+        return;
+      }
+      if (!campaignForm.autoDisposeWrapupTime || Number(campaignForm.autoDisposeWrapupTime) < 0) {
+        setCampaignError("Auto Dispose Wrapup Time (Second) is required for Predictive campaigns.");
+        return;
+      }
+      if (!campaignForm.callerIds || campaignForm.callerIds.length === 0) {
+        setCampaignError("Please choose at least one Caller ID for Predictive campaigns.");
+        return;
+      }
+    }
+    if (campaignForm.category === "MANUAL") {
+      if (campaignForm.autoDisposeWrapupTime === "" || Number(campaignForm.autoDisposeWrapupTime) < 0) {
+        setCampaignError("Auto Dispose Wrapup Time (Second) is required for Manual campaigns.");
+        return;
+      }
+    }
+    if (campaignForm.category === "INBOUND") {
+      if (!campaignForm.callerIds || campaignForm.callerIds.length === 0) {
+        setCampaignError("Please choose at least one Caller ID for Inbound campaigns.");
+        return;
+      }
     }
 
     try {
@@ -464,6 +533,17 @@ export default function AgentDirectoryView() {
       const payload = {
         name: campaignForm.name.trim(),
         category: campaignForm.category,
+        workingDays: campaignForm.workingDays,
+        ringTimeSeconds: campaignForm.category === "PREDICTIVE" ? Number(campaignForm.ringTimeSeconds) : null,
+        ratio: campaignForm.category === "PREDICTIVE" && campaignForm.ratio ? Number(campaignForm.ratio) : null,
+        autoDisposeWrapupTime: (campaignForm.category === "PREDICTIVE" || campaignForm.category === "MANUAL")
+          ? Number(campaignForm.autoDisposeWrapupTime)
+          : null,
+        callerIds: (campaignForm.category === "PREDICTIVE" || campaignForm.category === "INBOUND")
+          ? campaignForm.callerIds
+          : [],
+        enableAutochurn: campaignForm.category === "PREDICTIVE" ? campaignForm.enableAutochurn : false,
+        enableIntensity: campaignForm.category === "PREDICTIVE" ? campaignForm.enableIntensity : false,
         allocator_id: campaignForm.allocatorId,
         allocatorId: campaignForm.allocatorId,
         allocator_name: activeAlloc?.name || campaignForm.allocatorName,
@@ -494,7 +574,14 @@ export default function AgentDirectoryView() {
       setShowCreateCampaignModal(false);
       setCampaignForm({
         name: "",
-        category: "PREDICTIVE",
+        category: "",
+        workingDays: ["MON", "TUE", "WED", "THU", "FRI", "SAT"],
+        ringTimeSeconds: "30",
+        ratio: "",
+        autoDisposeWrapupTime: "15",
+        callerIds: [],
+        enableAutochurn: false,
+        enableIntensity: false,
         allocatorId: fallbackAllocators[0]?.id || "alloc_bajaj",
         allocatorName: fallbackAllocators[0]?.name || "BAJAJ FINSERVE",
         allocationId: fallbackAllocations[0]?.id || "batch_bajaj_nov_2026",
@@ -2112,6 +2199,71 @@ export default function AgentDirectoryView() {
                   />
                 </div>
 
+                {/* Campaign Type * (Select an option -> Predictive, Manual, Inbound) */}
+                <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "6px" }}>
+                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    Campaign Type <span style={{ color: "#ef4444" }}>*</span>
+                  </label>
+                  <select
+                    required
+                    value={campaignForm.category}
+                    onChange={(e) => setCampaignForm({ ...campaignForm, category: e.target.value })}
+                    style={{
+                      width: "100%",
+                      padding: "10px 12px",
+                      borderRadius: "10px",
+                      backgroundColor: "#020921",
+                      border: "1px solid rgba(255, 255, 255, 0.12)",
+                      color: "#ffffff",
+                      fontSize: "12px",
+                      outline: "none",
+                      boxSizing: "border-box"
+                    }}
+                  >
+                    <option value="">Select an option</option>
+                    <option value="PREDICTIVE">Predictive</option>
+                    <option value="MANUAL">Manual</option>
+                    <option value="INBOUND">Inbound</option>
+                  </select>
+                </div>
+
+                {/* Working Days Multiple Select Boxes (MON - SUN) */}
+                <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    Working Days <span style={{ color: "#ef4444" }}>*</span>
+                  </label>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                    {["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((day) => {
+                      const isSelected = campaignForm.workingDays.includes(day);
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          onClick={() => {
+                            const nextDays = isSelected
+                              ? campaignForm.workingDays.filter((d) => d !== day)
+                              : [...campaignForm.workingDays, day];
+                            setCampaignForm({ ...campaignForm, workingDays: nextDays });
+                          }}
+                          style={{
+                            padding: "8px 14px",
+                            borderRadius: "8px",
+                            fontSize: "12px",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            border: isSelected ? "1px solid #3b82f6" : "1px solid rgba(255, 255, 255, 0.12)",
+                            backgroundColor: isSelected ? "#1d4ed8" : "#020921",
+                            color: isSelected ? "#ffffff" : "#94a3b8",
+                            transition: "all 0.15s ease"
+                          }}
+                        >
+                          {day}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Allocator / Bank */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
@@ -2121,16 +2273,12 @@ export default function AgentDirectoryView() {
                     value={campaignForm.allocatorId}
                     onChange={(e) => {
                       const selectedId = e.target.value;
-                      const selectedAlloc = (allocatorOptions.length > 0 ? allocatorOptions : [
-                        { id: "alloc_bajaj", name: "BAJAJ FINSERVE" },
-                        { id: "alloc_punewala", name: "PUNEWALA" },
-                        { id: "alloc_hdfc", name: "HDFC" },
-                        { id: "alloc_unity", name: "UNITY" }
-                      ]).find(a => a.id === selectedId);
+                      const selectedAlloc = fallbackAllocators.find(a => a.id === selectedId);
                       setCampaignForm({
                         ...campaignForm,
                         allocatorId: selectedId,
-                        allocatorName: selectedAlloc?.name || ""
+                        allocatorName: selectedAlloc?.name || "",
+                        callerIds: []
                       });
                     }}
                     style={{
@@ -2145,12 +2293,7 @@ export default function AgentDirectoryView() {
                       boxSizing: "border-box"
                     }}
                   >
-                    {(allocatorOptions.length > 0 ? allocatorOptions : [
-                      { id: "alloc_bajaj", name: "BAJAJ FINSERVE" },
-                      { id: "alloc_punewala", name: "PUNEWALA" },
-                      { id: "alloc_hdfc", name: "HDFC" },
-                      { id: "alloc_unity", name: "UNITY" }
-                    ]).map((alloc) => (
+                    {fallbackAllocators.map((alloc) => (
                       <option key={alloc.id} value={alloc.id}>
                         {alloc.name}
                       </option>
@@ -2167,12 +2310,7 @@ export default function AgentDirectoryView() {
                     value={campaignForm.allocationId}
                     onChange={(e) => {
                       const selectedId = e.target.value;
-                      const selectedBatch = (allocationOptions.length > 0 ? allocationOptions : [
-                        { id: "batch_bajaj_nov_2026", name: "Bajaj Personal Loan Writeoff" },
-                        { id: "batch_punewala_auto", name: "Poonawala Auto Loan" },
-                        { id: "batch_unity_writeoff", name: "Unity Writeoff Personal Loan" },
-                        { id: "batch_hdfc_cc", name: "HDFC Credit Card" }
-                      ]).find(b => b.id === selectedId);
+                      const selectedBatch = fallbackAllocations.find(b => b.id === selectedId);
                       setCampaignForm({
                         ...campaignForm,
                         allocationId: selectedId,
@@ -2191,12 +2329,7 @@ export default function AgentDirectoryView() {
                       boxSizing: "border-box"
                     }}
                   >
-                    {(allocationOptions.length > 0 ? allocationOptions : [
-                      { id: "batch_bajaj_nov_2026", name: "Bajaj Personal Loan Writeoff" },
-                      { id: "batch_punewala_auto", name: "Poonawala Auto Loan" },
-                      { id: "batch_unity_writeoff", name: "Unity Writeoff Personal Loan" },
-                      { id: "batch_hdfc_cc", name: "HDFC Credit Card" }
-                    ]).map((batch) => (
+                    {fallbackAllocations.map((batch) => (
                       <option key={batch.id} value={batch.id}>
                         {batch.name}
                       </option>
@@ -2204,32 +2337,241 @@ export default function AgentDirectoryView() {
                   </select>
                 </div>
 
-                {/* Dialing Category */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Category <span style={{ color: "#ef4444" }}>*</span>
-                  </label>
-                  <select
-                    value={campaignForm.category}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, category: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    <option value="PREDICTIVE">PREDICTIVE</option>
-                    <option value="MANUAL">MANUAL</option>
-                    <option value="AUTO">AUTO</option>
-                    <option value="PREVIEW">PREVIEW</option>
-                  </select>
-                </div>
+                {/* ── CONDITIONAL FIELDS FOR PREDICTIVE ── */}
+                {campaignForm.category === "PREDICTIVE" && (
+                  <>
+                    {/* Ring Time (Seconds) * */}
+                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                      <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                        Ring Time (Seconds) <span style={{ color: "#ef4444" }}>*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        value={campaignForm.ringTimeSeconds}
+                        onChange={(e) => setCampaignForm({ ...campaignForm, ringTimeSeconds: e.target.value })}
+                        placeholder="e.g. 30"
+                        style={{
+                          width: "100%",
+                          padding: "10px 12px",
+                          borderRadius: "10px",
+                          backgroundColor: "#020921",
+                          border: "1px solid rgba(255, 255, 255, 0.12)",
+                          color: "#ffffff",
+                          fontSize: "12px",
+                          outline: "none",
+                          boxSizing: "border-box"
+                        }}
+                      />
+                    </div>
+
+                    {/* Set Ratio (Select an option -> 1, 2, 3) */}
+                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                      <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                        Set Ratio
+                      </label>
+                      <select
+                        value={campaignForm.ratio}
+                        onChange={(e) => setCampaignForm({ ...campaignForm, ratio: e.target.value })}
+                        style={{
+                          width: "100%",
+                          padding: "10px 12px",
+                          borderRadius: "10px",
+                          backgroundColor: "#020921",
+                          border: "1px solid rgba(255, 255, 255, 0.12)",
+                          color: "#ffffff",
+                          fontSize: "12px",
+                          outline: "none",
+                          boxSizing: "border-box"
+                        }}
+                      >
+                        <option value="">Select an option</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                      </select>
+                    </div>
+
+                    {/* Auto Dispose Wrapup Time (Second) * */}
+                    <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "6px" }}>
+                      <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                        Auto Dispose Wrapup Time (Second) <span style={{ color: "#ef4444" }}>*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        required
+                        value={campaignForm.autoDisposeWrapupTime}
+                        onChange={(e) => setCampaignForm({ ...campaignForm, autoDisposeWrapupTime: e.target.value })}
+                        placeholder="e.g. 15"
+                        style={{
+                          width: "100%",
+                          padding: "10px 12px",
+                          borderRadius: "10px",
+                          backgroundColor: "#020921",
+                          border: "1px solid rgba(255, 255, 255, 0.12)",
+                          color: "#ffffff",
+                          fontSize: "12px",
+                          outline: "none",
+                          boxSizing: "border-box"
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {/* ── CONDITIONAL FIELD FOR MANUAL ── */}
+                {campaignForm.category === "MANUAL" && (
+                  <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "6px" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      Auto Dispose Wrapup Time (Second) <span style={{ color: "#ef4444" }}>*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      required
+                      value={campaignForm.autoDisposeWrapupTime}
+                      onChange={(e) => setCampaignForm({ ...campaignForm, autoDisposeWrapupTime: e.target.value })}
+                      placeholder="e.g. 15"
+                      style={{
+                        width: "100%",
+                        padding: "10px 12px",
+                        borderRadius: "10px",
+                        backgroundColor: "#020921",
+                        border: "1px solid rgba(255, 255, 255, 0.12)",
+                        color: "#ffffff",
+                        fontSize: "12px",
+                        outline: "none",
+                        boxSizing: "border-box"
+                      }}
+                    />
+                  </div>
+                )}
+
+                {/* ── CHOOSE CALLER IDs * (PREDICTIVE & INBOUND) ── */}
+                {(campaignForm.category === "PREDICTIVE" || campaignForm.category === "INBOUND") && (
+                  <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "8px", padding: "12px", borderRadius: "12px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.08)" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      Choose Caller IDs ({activeSelectedAllocator?.name}) <span style={{ color: "#ef4444" }}>*</span>
+                    </label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                      {availableCallerIds.map((num) => {
+                        const isChecked = campaignForm.callerIds.includes(num);
+                        return (
+                          <button
+                            key={num}
+                            type="button"
+                            onClick={() => {
+                              const nextIds = isChecked
+                                ? campaignForm.callerIds.filter((n) => n !== num)
+                                : [...campaignForm.callerIds, num];
+                              setCampaignForm({ ...campaignForm, callerIds: nextIds });
+                            }}
+                            style={{
+                              padding: "6px 12px",
+                              borderRadius: "8px",
+                              fontSize: "12px",
+                              fontFamily: "monospace",
+                              fontWeight: 600,
+                              cursor: "pointer",
+                              border: isChecked ? "1px solid #34d399" : "1px solid rgba(255, 255, 255, 0.12)",
+                              backgroundColor: isChecked ? "rgba(16, 185, 129, 0.15)" : "rgba(255, 255, 255, 0.04)",
+                              color: isChecked ? "#34d399" : "#cbd5e1",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "6px"
+                            }}
+                          >
+                            <span>{num}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Admin option to assign new mobile number for this allocator */}
+                    <div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
+                      <input
+                        type="text"
+                        value={newCallerIdInput}
+                        onChange={(e) => setNewCallerIdInput(e.target.value)}
+                        placeholder={`Assign new number for ${activeSelectedAllocator?.name || "Allocator"}...`}
+                        style={{
+                          flex: 1,
+                          padding: "8px 10px",
+                          borderRadius: "8px",
+                          backgroundColor: "#041030",
+                          border: "1px solid rgba(255, 255, 255, 0.1)",
+                          color: "#ffffff",
+                          fontSize: "12px",
+                          outline: "none"
+                        }}
+                      />
+                      <button
+                        type="button"
+                        disabled={isSavingCallerId || !newCallerIdInput.trim()}
+                        onClick={handleAddCallerIdToAllocator}
+                        style={{
+                          padding: "8px 14px",
+                          borderRadius: "8px",
+                          backgroundColor: "#1d4ed8",
+                          color: "#ffffff",
+                          fontSize: "11px",
+                          fontWeight: 700,
+                          border: "none",
+                          cursor: "pointer"
+                        }}
+                      >
+                        {isSavingCallerId ? "Adding..." : "+ Assign Number"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── ENABLE AUTOCHURN & ENABLE INTENSITY ON/OFF TOGGLES (PREDICTIVE ONLY) ── */}
+                {campaignForm.category === "PREDICTIVE" && (
+                  <>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.08)" }}>
+                      <span style={{ fontSize: "12px", fontWeight: 600, color: "#cbd5e1" }}>Enable Autochurn</span>
+                      <button
+                        type="button"
+                        onClick={() => setCampaignForm({ ...campaignForm, enableAutochurn: !campaignForm.enableAutochurn })}
+                        style={{
+                          padding: "5px 14px",
+                          borderRadius: "9999px",
+                          fontSize: "11px",
+                          fontWeight: 700,
+                          border: "none",
+                          cursor: "pointer",
+                          backgroundColor: campaignForm.enableAutochurn ? "#059669" : "rgba(255, 255, 255, 0.1)",
+                          color: "#ffffff"
+                        }}
+                      >
+                        {campaignForm.enableAutochurn ? "ON" : "OFF"}
+                      </button>
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 12px", borderRadius: "10px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.08)" }}>
+                      <span style={{ fontSize: "12px", fontWeight: 600, color: "#cbd5e1" }}>Enable Intensity</span>
+                      <button
+                        type="button"
+                        onClick={() => setCampaignForm({ ...campaignForm, enableIntensity: !campaignForm.enableIntensity })}
+                        style={{
+                          padding: "5px 14px",
+                          borderRadius: "9999px",
+                          fontSize: "11px",
+                          fontWeight: 700,
+                          border: "none",
+                          cursor: "pointer",
+                          backgroundColor: campaignForm.enableIntensity ? "#059669" : "rgba(255, 255, 255, 0.1)",
+                          color: "#ffffff"
+                        }}
+                      >
+                        {campaignForm.enableIntensity ? "ON" : "OFF"}
+                      </button>
+                    </div>
+                  </>
+                )}
 
                 {/* Channel */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
