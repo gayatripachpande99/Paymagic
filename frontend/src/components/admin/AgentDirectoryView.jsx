@@ -2264,79 +2264,6 @@ export default function AgentDirectoryView() {
                   </div>
                 </div>
 
-                {/* Allocator / Bank */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Allocator <span style={{ color: "#ef4444" }}>*</span>
-                  </label>
-                  <select
-                    value={campaignForm.allocatorId}
-                    onChange={(e) => {
-                      const selectedId = e.target.value;
-                      const selectedAlloc = fallbackAllocators.find(a => a.id === selectedId);
-                      setCampaignForm({
-                        ...campaignForm,
-                        allocatorId: selectedId,
-                        allocatorName: selectedAlloc?.name || "",
-                        callerIds: []
-                      });
-                    }}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    {fallbackAllocators.map((alloc) => (
-                      <option key={alloc.id} value={alloc.id}>
-                        {alloc.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Allocation Portfolio */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Allocation Portfolio <span style={{ color: "#ef4444" }}>*</span>
-                  </label>
-                  <select
-                    value={campaignForm.allocationId}
-                    onChange={(e) => {
-                      const selectedId = e.target.value;
-                      const selectedBatch = fallbackAllocations.find(b => b.id === selectedId);
-                      setCampaignForm({
-                        ...campaignForm,
-                        allocationId: selectedId,
-                        allocationName: selectedBatch?.name || ""
-                      });
-                    }}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    {fallbackAllocations.map((batch) => (
-                      <option key={batch.id} value={batch.id}>
-                        {batch.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
                 {/* ── CONDITIONAL FIELDS FOR PREDICTIVE ── */}
                 {campaignForm.category === "PREDICTIVE" && (
                   <>
@@ -2451,7 +2378,43 @@ export default function AgentDirectoryView() {
 
                 {/* ── CHOOSE CALLER IDs * (PREDICTIVE & INBOUND) ── */}
                 {(campaignForm.category === "PREDICTIVE" || campaignForm.category === "INBOUND") && (
-                  <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "8px", padding: "12px", borderRadius: "12px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.08)" }}>
+                  <div style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "10px", padding: "12px", borderRadius: "12px", backgroundColor: "#020921", border: "1px solid rgba(255, 255, 255, 0.08)" }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                      <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                        Allocator <span style={{ color: "#ef4444" }}>*</span>
+                      </label>
+                      <select
+                        value={campaignForm.allocatorId}
+                        onChange={(e) => {
+                          const selectedId = e.target.value;
+                          const selectedAlloc = fallbackAllocators.find(a => a.id === selectedId);
+                          setCampaignForm({
+                            ...campaignForm,
+                            allocatorId: selectedId,
+                            allocatorName: selectedAlloc?.name || "",
+                            callerIds: []
+                          });
+                        }}
+                        style={{
+                          width: "100%",
+                          padding: "9px 12px",
+                          borderRadius: "8px",
+                          backgroundColor: "#041030",
+                          border: "1px solid rgba(255, 255, 255, 0.12)",
+                          color: "#ffffff",
+                          fontSize: "12px",
+                          outline: "none",
+                          boxSizing: "border-box"
+                        }}
+                      >
+                        {fallbackAllocators.map((alloc) => (
+                          <option key={alloc.id} value={alloc.id}>
+                            {alloc.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
                     <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                       Choose Caller IDs ({activeSelectedAllocator?.name}) <span style={{ color: "#ef4444" }}>*</span>
                     </label>
@@ -2572,210 +2535,6 @@ export default function AgentDirectoryView() {
                     </div>
                   </>
                 )}
-
-                {/* Channel */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Channel <span style={{ color: "#ef4444" }}>*</span>
-                  </label>
-                  <select
-                    value={campaignForm.channel}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, channel: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    <option value="CALL">CALL</option>
-                    <option value="FIELD">FIELD</option>
-                    <option value="DIGITAL">DIGITAL</option>
-                  </select>
-                </div>
-
-                {/* Line of Business (LOB) / Product */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Line of Business (LOB) <span style={{ color: "#ef4444" }}>*</span>
-                  </label>
-                  <select
-                    value={campaignForm.lob}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, lob: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    {PRODUCT_OPTIONS.map((prod) => (
-                      <option key={prod} value={prod}>
-                        {prod}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Bucket */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Bucket <span style={{ color: "#ef4444" }}>*</span>
-                  </label>
-                  <select
-                    value={campaignForm.bucket}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, bucket: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    {BUCKET_OPTIONS.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Agents Count */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Agents Count <span style={{ color: "#ef4444" }}>*</span>
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={campaignForm.agentsCount}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, agentsCount: e.target.value })}
-                    placeholder="4"
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
-
-                {/* Target Contactability Rate */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Target Contactability (%)
-                  </label>
-                  <input
-                    type="text"
-                    value={campaignForm.contactability}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, contactability: e.target.value })}
-                    placeholder="78%"
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
-
-                {/* Status */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Status <span style={{ color: "#ef4444" }}>*</span>
-                  </label>
-                  <select
-                    value={campaignForm.status}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, status: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  >
-                    <option value="Running">Running</option>
-                    <option value="Paused">Paused</option>
-                    <option value="Draft">Draft</option>
-                  </select>
-                </div>
-
-                {/* Start Date */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    Start Date
-                  </label>
-                  <input
-                    type="date"
-                    value={campaignForm.startDate}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, startDate: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
-
-                {/* End Date */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  <label style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                    End Date
-                  </label>
-                  <input
-                    type="date"
-                    value={campaignForm.endDate}
-                    onChange={(e) => setCampaignForm({ ...campaignForm, endDate: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "10px 12px",
-                      borderRadius: "10px",
-                      backgroundColor: "#020921",
-                      border: "1px solid rgba(255, 255, 255, 0.12)",
-                      color: "#ffffff",
-                      fontSize: "12px",
-                      outline: "none",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
 
               </div>
 
