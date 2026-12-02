@@ -789,7 +789,7 @@ export default function AgentDirectoryView() {
                 }}
               >
                 <span style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", display: "block" }}>Online Agents</span>
-                <div style={{ fontSize: "24px", fontWeight: 800, color: "#34d399", marginTop: "2px" }}>0</div>
+                <div style={{ fontSize: "24px", fontWeight: 800, color: "#34d399", marginTop: "2px" }}>{onlineAgentsCount}</div>
               </div>
               <div
                 style={{
@@ -800,7 +800,7 @@ export default function AgentDirectoryView() {
                 }}
               >
                 <span style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", display: "block" }}>Unallocated Agents</span>
-                <div style={{ fontSize: "24px", fontWeight: 800, color: "#fbbf24", marginTop: "2px" }}>0</div>
+                <div style={{ fontSize: "24px", fontWeight: 800, color: "#fbbf24", marginTop: "2px" }}>{unallocatedAgentsCount}</div>
               </div>
               <div
                 style={{
@@ -828,7 +828,7 @@ export default function AgentDirectoryView() {
               paddingBottom: "4px"
             }}
           >
-            {/* 3 Buttons in one line: first is all agent, second is call agent, third is field agent. Only text, selected button bottom side line */}
+            {/* 3 Buttons in one line: 1. All Agent, 2. Field Agent, 3. Call Agent */}
             <div style={{ display: "flex", alignItems: "center", gap: "24px", flexWrap: "wrap" }}>
               <button
                 onClick={() => setAgentListFilter("all")}
@@ -847,22 +847,6 @@ export default function AgentDirectoryView() {
                 All Agent
               </button>
               <button
-                onClick={() => setAgentListFilter("call")}
-                style={{
-                  padding: "8px 4px",
-                  fontSize: "13px",
-                  fontWeight: agentListFilter === "call" ? 700 : 500,
-                  backgroundColor: "transparent",
-                  color: agentListFilter === "call" ? "#60a5fa" : "#94a3b8",
-                  border: "none",
-                  borderBottom: agentListFilter === "call" ? "2px solid #3b82f6" : "2px solid transparent",
-                  cursor: "pointer",
-                  transition: "all 0.15s ease"
-                }}
-              >
-                Call Agent
-              </button>
-              <button
                 onClick={() => setAgentListFilter("field")}
                 style={{
                   padding: "8px 4px",
@@ -877,6 +861,22 @@ export default function AgentDirectoryView() {
                 }}
               >
                 Field Agent
+              </button>
+              <button
+                onClick={() => setAgentListFilter("call")}
+                style={{
+                  padding: "8px 4px",
+                  fontSize: "13px",
+                  fontWeight: agentListFilter === "call" ? 700 : 500,
+                  backgroundColor: "transparent",
+                  color: agentListFilter === "call" ? "#60a5fa" : "#94a3b8",
+                  border: "none",
+                  borderBottom: agentListFilter === "call" ? "2px solid #3b82f6" : "2px solid transparent",
+                  cursor: "pointer",
+                  transition: "all 0.15s ease"
+                }}
+              >
+                Call Agent
               </button>
 
               {/* Show "Create Agent Group" button ONLY when select "Call Agent" */}

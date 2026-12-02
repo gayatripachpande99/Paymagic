@@ -570,8 +570,8 @@ export default function MoreViews({ activeTab }) {
                     <thead className="bg-muted text-muted-foreground font-semibold">
                       <tr>
                         <th className="p-3">Date</th>
-                        <th className="p-3">Channel / Type</th>
-                        <th className="p-3">Recipient</th>
+                        <th className="p-3">Requested by</th>
+                        <th className="p-3">Date Range</th>
                         <th className="p-3">Allocator</th>
                         <th className="p-3">Status</th>
                         <th className="p-3 text-right">Download</th>
@@ -582,8 +582,8 @@ export default function MoreViews({ activeTab }) {
                         filteredDigitalLogs.map((msg, mIdx) => (
                           <tr key={msg.id || mIdx} className="hover:bg-muted/40 transition-colors">
                             <td className="p-3 font-mono text-muted-foreground">{msg.sent_at || msg.created_at || reportStartDate}</td>
-                            <td className="p-3 font-semibold text-foreground">{msg.channel || msg.type || "WhatsApp"}</td>
-                            <td className="p-3 font-mono text-muted-foreground">{msg.recipient || msg.phone || "-"}</td>
+                            <td className="p-3 font-semibold text-foreground">{msg.requested_by || msg.sender || "Priya Talekar"}</td>
+                            <td className="p-3 font-mono text-muted-foreground">{`${reportStartDate} to ${reportEndDate}`}</td>
                             <td className="p-3 text-muted-foreground">{msg.allocator || "BAJAJ FINSERVE"}</td>
                             <td className="p-3">
                               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-500">
@@ -680,11 +680,12 @@ export default function MoreViews({ activeTab }) {
                     <thead className="bg-muted text-muted-foreground font-semibold">
                       <tr>
                         <th className="p-3">Date</th>
-                        <th className="p-3">Borrower</th>
-                        <th className="p-3">Agent</th>
-                        <th className="p-3">Outcome</th>
-                        <th className="p-3">Duration</th>
+                        <th className="p-3">Date Range</th>
+                        <th className="p-3">Allocator</th>
+                        <th className="p-3">Request Criteria</th>
+                        <th className="p-3">Requested by</th>
                         <th className="p-3">Status</th>
+                        <th className="p-3">File Size</th>
                         <th className="p-3 text-right">Download</th>
                       </tr>
                     </thead>
@@ -693,15 +694,16 @@ export default function MoreViews({ activeTab }) {
                         filteredCallLogs.slice(0, 25).map((log, lIdx) => (
                           <tr key={log.id || lIdx} className="hover:bg-muted/40 transition-colors">
                             <td className="p-3 font-mono text-muted-foreground">{log.created_at ? log.created_at.split("T")[0] : reportStartDate}</td>
-                            <td className="p-3 font-semibold text-foreground">{log.borrower_name || log.customer_name || "-"}</td>
-                            <td className="p-3 text-muted-foreground">{log.caller_name || log.agent_name || "Agent"}</td>
-                            <td className="p-3 text-foreground">{log.outcome || "Connected"}</td>
-                            <td className="p-3 font-mono text-muted-foreground">{log.duration ? `${log.duration}s` : "0s"}</td>
+                            <td className="p-3 font-mono text-muted-foreground">{`${reportStartDate} to ${reportEndDate}`}</td>
+                            <td className="p-3 text-muted-foreground">{log.allocator || "BAJAJ FINSERVE"}</td>
+                            <td className="p-3 font-semibold text-foreground">{log.outcome || "All Call Recordings"}</td>
+                            <td className="p-3 text-foreground">{log.caller_name || log.agent_name || "Priya Talekar"}</td>
                             <td className="p-3">
                               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-500">
                                 Recorded
                               </span>
                             </td>
+                            <td className="p-3 font-mono text-muted-foreground">{log.duration ? `${Math.max(12, Math.round(log.duration * 1.4))} KB` : "48 KB"}</td>
                             <td className="p-3 text-right">
                               <button
                                 onClick={() => handleDownloadReport(log.id || `call_${lIdx}`, "call_recording")}
@@ -715,7 +717,7 @@ export default function MoreViews({ activeTab }) {
                         ))
                       ) : (
                         <tr>
-                          <td colSpan="7" className="p-12 text-center text-muted-foreground font-medium">
+                          <td colSpan="8" className="p-12 text-center text-muted-foreground font-medium">
                             No call recordings matched your filters.
                           </td>
                         </tr>
