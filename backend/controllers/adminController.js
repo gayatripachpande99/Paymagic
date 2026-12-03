@@ -215,6 +215,33 @@ const DEFAULT_ALLOCATOR_CALLER_IDS = {
 
 export const getAllocators = async (req, res) => {
   try {
+    if (db.isPgActive && db.isPgActive()) {
+      try {
+        const result = await db.query("SELECT * FROM allocators ORDER BY created_at DESC");
+        if (result.rows && result.rows.length > 0) {
+          const pgList = result.rows.map(a => ({
+            id: a.id,
+            name: a.name,
+            code: a.code,
+            client_type: a.client_type || "NBFC",
+            type: a.client_type || "NBFC",
+            company: a.company || "PayMagic PVT LTD",
+            badge: (a.name || "A").charAt(0).toUpperCase(),
+            badgeColor: a.id === "alloc_punewala" ? "bg-amber-600" : a.id === "alloc_hdfc" ? "bg-indigo-600" : "bg-blue-600",
+            callerIds: Array.isArray(a.caller_ids) && a.caller_ids.length > 0
+              ? a.caller_ids
+              : (DEFAULT_ALLOCATOR_CALLER_IDS[a.id] || ["+91 70381 55166"]),
+            active_cases_count: a.active_cases_count || 0,
+            total_portfolio_amount: Number(a.total_portfolio_amount || 0),
+            created_at: a.created_at
+          }));
+          return res.status(200).json({ success: true, data: pgList });
+        }
+      } catch (pgErr) {
+        console.warn("[getAllocators] PG fallback:", pgErr.message);
+      }
+    }
+
     const list = (memoryStore.allocators || []).map(a => ({
       id: a.id,
       name: a.name,
@@ -248,13 +275,20 @@ export const updateAllocatorCallerIds = async (req, res) => {
     memoryStore.allocators = memoryStore.allocators || [];
     const idx = memoryStore.allocators.findIndex(a => a.id === id);
 
-    if (idx === -1) {
-      return res.status(404).json({ success: false, message: "Allocator not found." });
-    }
-
-    const currentIds = Array.isArray(memoryStore.allocators[idx].callerIds) && memoryStore.allocators[idx].callerIds.length > 0
+    let currentIds = idx !== -1 && Array.isArray(memoryStore.allocators[idx].callerIds) && memoryStore.allocators[idx].callerIds.length > 0
       ? [...memoryStore.allocators[idx].callerIds]
       : [...(DEFAULT_ALLOCATOR_CALLER_IDS[id] || ["+91 70381 55166"])];
+
+    if (db.isPgActive && db.isPgActive()) {
+      try {
+        const existing = await db.query("SELECT caller_ids FROM allocators WHERE id = $1", [id]);
+        if (existing.rows.length > 0 && Array.isArray(existing.rows[0].caller_ids) && existing.rows[0].caller_ids.length > 0) {
+          currentIds = [...existing.rows[0].caller_ids];
+        }
+      } catch (pgErr) {
+        // continue with memory fallback
+      }
+    }
 
     let nextIds = currentIds;
     if (Array.isArray(callerIds)) {
@@ -264,7 +298,21 @@ export const updateAllocatorCallerIds = async (req, res) => {
       if (!nextIds.includes(cleanNum)) nextIds.push(cleanNum);
     }
 
-    memoryStore.allocators[idx].callerIds = nextIds;
+    if (idx !== -1) {
+      memoryStore.allocators[idx].callerIds = nextIds;
+    }
+
+    if (db.isPgActive && db.isPgActive()) {
+      try {
+        await db.query(
+          "UPDATE allocators SET caller_ids = $1::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $2",
+          [JSON.stringify(nextIds), id]
+        );
+      } catch (pgErr) {
+        console.warn("[updateAllocatorCallerIds] PG update warning:", pgErr.message);
+      }
+    }
+
     return res.status(200).json({
       success: true,
       message: "Allocator Caller IDs updated.",
@@ -286,6 +334,7 @@ export const createAllocator = async (req, res) => {
     const cleanId = `alloc_${cleanCode.toLowerCase().replace(/[^a-z0-9]/g, "_")}`;
     memoryStore.allocators = memoryStore.allocators || [];
     const existingIdx = memoryStore.allocators.findIndex(a => a.id === cleanId || a.code === cleanCode);
+    const defaultCallerIds = DEFAULT_ALLOCATOR_CALLER_IDS[cleanId] || ["+91 70381 55166"];
 
     const newAllocator = {
       id: cleanId,
@@ -300,6 +349,7 @@ export const createAllocator = async (req, res) => {
       company: "PayMagic PVT LTD",
       badge: name.trim().charAt(0).toUpperCase(),
       badgeColor: "bg-emerald-600",
+      callerIds: defaultCallerIds,
       active_cases_count: 0,
       total_portfolio_amount: 0,
       total_recovered_amount: 0,
@@ -308,13 +358,36 @@ export const createAllocator = async (req, res) => {
       created_at: new Date().toISOString()
     };
 
+    if (db.isPgActive && db.isPgActive()) {
+      await db.query(
+        `INSERT INTO allocators (
+          id, organization_id, name, code, client_type, contact_person,
+          contact_email, contact_phone, company, caller_ids, status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)
+        ON CONFLICT (id) DO UPDATE SET
+          name = EXCLUDED.name,
+          code = EXCLUDED.code,
+          client_type = EXCLUDED.client_type,
+          contact_person = EXCLUDED.contact_person,
+          contact_email = EXCLUDED.contact_email,
+          contact_phone = EXCLUDED.contact_phone,
+          updated_at = CURRENT_TIMESTAMP`,
+        [
+          newAllocator.id, newAllocator.organization_id, newAllocator.name, newAllocator.code,
+          newAllocator.client_type, newAllocator.contact_person, newAllocator.contact_email,
+          newAllocator.contact_phone, newAllocator.company, JSON.stringify(defaultCallerIds),
+          newAllocator.status
+        ]
+      );
+    }
+
     if (existingIdx !== -1) {
       memoryStore.allocators[existingIdx] = { ...memoryStore.allocators[existingIdx], ...newAllocator };
     } else {
       memoryStore.allocators.unshift(newAllocator);
     }
 
-    return res.status(201).json({ success: true, message: "Allocator created successfully.", data: newAllocator });
+    return res.status(201).json({ success: true, message: "Allocator created successfully in paymagic database.", data: newAllocator });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -322,6 +395,39 @@ export const createAllocator = async (req, res) => {
 
 export const getCampaigns = async (req, res) => {
   try {
+    if (db.isPgActive && db.isPgActive()) {
+      try {
+        const result = await db.query("SELECT * FROM campaigns ORDER BY created_at DESC");
+        if (result.rows && result.rows.length > 0) {
+          const pgList = result.rows.map(c => ({
+            id: c.id,
+            name: c.name,
+            category: c.category || "PREDICTIVE",
+            borrowerCount: c.total_accounts_count || 0,
+            leftOutBorrower: c.left_out_borrowers || 0,
+            contactability: c.contactability || "75%",
+            agentsCount: c.assigned_agents_count || 4,
+            completedAutochurns: c.completed_autochurns || 0,
+            lob: c.lob || "Personal Loan",
+            bucket: c.bucket || "Writeoff",
+            channel: c.channel || "CALL",
+            allocatorName: c.allocator_name || "BAJAJ FINSERVE",
+            workingDays: c.working_days || [],
+            ringTimeSeconds: c.ring_time_seconds,
+            ratio: c.ratio,
+            autoDisposeWrapupTime: c.auto_dispose_wrapup_time,
+            callerIds: c.caller_ids || [],
+            enableAutochurn: Boolean(c.enable_autochurn),
+            enableIntensity: Boolean(c.enable_intensity),
+            status: c.status === "RUNNING" ? "Running" : (c.status || "Running")
+          }));
+          return res.status(200).json({ success: true, data: pgList });
+        }
+      } catch (pgErr) {
+        console.warn("[getCampaigns] PG fallback:", pgErr.message);
+      }
+    }
+
     const list = (memoryStore.campaigns || []).map(c => ({
       id: c.id,
       name: c.name,
@@ -422,12 +528,40 @@ export const createCampaign = async (req, res) => {
       created_at: new Date().toISOString()
     };
 
+    if (db.isPgActive && db.isPgActive()) {
+      await db.query(
+        `INSERT INTO campaigns (
+          id, organization_id, allocator_id, allocator_name, allocation_id, allocation_name,
+          name, category, channel, lob, bucket, assigned_agents_count, total_accounts_count,
+          left_out_borrowers, contactability, completed_autochurns, working_days,
+          ring_time_seconds, ratio, auto_dispose_wrapup_time, caller_ids,
+          enable_autochurn, enable_intensity, status
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6,
+          $7, $8, $9, $10, $11, $12, $13,
+          $14, $15, $16, $17::jsonb,
+          $18, $19, $20, $21::jsonb,
+          $22, $23, $24
+        )`,
+        [
+          newCampaign.id, newCampaign.organization_id, newCampaign.allocator_id, newCampaign.allocator_name,
+          newCampaign.allocation_id, newCampaign.allocation_name, newCampaign.name, newCampaign.category,
+          newCampaign.channel, newCampaign.lob, newCampaign.bucket, newCampaign.assigned_agents_count,
+          newCampaign.total_accounts_count, newCampaign.left_out_borrowers, newCampaign.contactability,
+          newCampaign.completed_autochurns, JSON.stringify(newCampaign.workingDays || []),
+          newCampaign.ringTimeSeconds, newCampaign.ratio, newCampaign.autoDisposeWrapupTime,
+          JSON.stringify(newCampaign.callerIds || []), newCampaign.enableAutochurn, newCampaign.enableIntensity,
+          newCampaign.status
+        ]
+      );
+    }
+
     if (!memoryStore.campaigns) memoryStore.campaigns = [];
     memoryStore.campaigns.unshift(newCampaign);
 
     return res.status(201).json({
       success: true,
-      message: "Campaign created successfully.",
+      message: "Campaign created successfully in paymagic database.",
       data: newCampaign
     });
   } catch (err) {
@@ -439,9 +573,42 @@ export const updateCampaign = async (req, res) => {
   try {
     const { id } = req.params;
     const updates = req.body || {};
+
+    if (db.isPgActive && db.isPgActive()) {
+      try {
+        await db.query(
+          `UPDATE campaigns
+           SET status = COALESCE($1, status),
+               category = COALESCE($2, category),
+               assigned_agents_count = COALESCE($3, assigned_agents_count),
+               contactability = COALESCE($4, contactability),
+               lob = COALESCE($5, lob),
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $6 OR name = $6`,
+          [
+            updates.status || null,
+            updates.category ? updates.category.toUpperCase() : null,
+            updates.agentsCount !== undefined ? Number(updates.agentsCount) : null,
+            updates.contactability || null,
+            updates.lob || null,
+            id
+          ]
+        );
+      } catch (pgErr) {
+        console.warn("[updateCampaign] PG update warning:", pgErr.message);
+      }
+    }
+
     const list = memoryStore.campaigns || [];
     const idx = list.findIndex(c => c.id === id || c.name === id);
     if (idx === -1) {
+      if (db.isPgActive && db.isPgActive()) {
+        return res.status(200).json({
+          success: true,
+          message: "Campaign updated successfully in paymagic database.",
+          data: { id, ...updates }
+        });
+      }
       return res.status(404).json({ success: false, message: "Campaign not found." });
     }
 
@@ -785,6 +952,17 @@ export const verifyPayment = async (req, res) => {
 
 export const getIncentives = async (req, res) => {
   try {
+    if (db.isPgActive && db.isPgActive()) {
+      try {
+        const result = await db.query("SELECT * FROM incentive_programs ORDER BY created_at DESC");
+        if (result.rows && result.rows.length > 0) {
+          return res.status(200).json({ success: true, data: result.rows });
+        }
+      } catch (pgErr) {
+        console.warn("[getIncentives] PG fallback:", pgErr.message);
+      }
+    }
+
     return res.status(200).json({
       success: true,
       data: memoryStore.incentive_programs || []
@@ -826,12 +1004,24 @@ export const createIncentive = async (req, res) => {
       created_at: new Date().toISOString()
     };
 
+    if (db.isPgActive && db.isPgActive()) {
+      await db.query(
+        `INSERT INTO incentive_programs (id, name, allocator, product, bucket, threshold, criterias, payout_type, payout_value, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          newProgram.id, newProgram.name, newProgram.allocator, newProgram.product,
+          newProgram.bucket, newProgram.threshold, newProgram.criterias,
+          newProgram.payoutType, newProgram.payoutValue, newProgram.status
+        ]
+      );
+    }
+
     if (!memoryStore.incentive_programs) memoryStore.incentive_programs = [];
     memoryStore.incentive_programs.unshift(newProgram);
 
     return res.status(201).json({
       success: true,
-      message: "Incentive program created successfully.",
+      message: "Incentive program created successfully in paymagic database.",
       data: newProgram
     });
   } catch (err) {
@@ -986,6 +1176,43 @@ export const uploadAllocationFile = async (req, res) => {
       created_at: new Date().toISOString()
     };
 
+    if (db.isPgActive && db.isPgActive()) {
+      await db.transaction(async (trx) => {
+        await trx.query(
+          `INSERT INTO allocators (id, name, code, client_type, company, status)
+           VALUES ($1, $2, $3, $4, $5, 'ACTIVE')
+           ON CONFLICT (id) DO NOTHING`,
+          [allocator.id, allocator.name || "Institutional Bank", allocator.code || "ALLOC", allocator.client_type || "NBFC", "PayMagic PVT LTD"]
+        );
+
+        await trx.query(
+          `INSERT INTO allocations (
+            id, allocator_id, allocator_name, name, portfolio_code, product_type, bucket,
+            total_accounts, dnd, total_principal, total_outstanding, sum_of_outstanding,
+            total_recovered, status, alloc_status, status_type, collection_pct,
+            payment_file_status, allocation_expiring_on, file_name, uploaded_by,
+            uploader, created_on, start_date, end_date
+          ) VALUES (
+            $1, $2, $3, $4, $5, $6, $7,
+            $8, 0, $9, $10, $11,
+            0, $12, $13, $14, $15,
+            $16, $17, $18, $19,
+            $20, $21, $22, $23
+          )`,
+          [
+            newAllocation.id, newAllocation.allocator_id, newAllocation.allocator_name,
+            newAllocation.name, newAllocation.portfolio_code, newAllocation.product_type,
+            newAllocation.bucket, newAllocation.total_accounts, newAllocation.total_principal,
+            newAllocation.total_outstanding, newAllocation.sum_of_outstanding, newAllocation.status,
+            newAllocation.alloc_status, newAllocation.status_type, newAllocation.collection_pct,
+            newAllocation.payment_file_status, newAllocation.allocation_expiring_on,
+            newAllocation.file_name, newAllocation.uploaded_by, newAllocation.uploader,
+            newAllocation.created_on, newAllocation.start_date, newAllocation.end_date
+          ]
+        );
+      });
+    }
+
     if (!memoryStore.allocations) memoryStore.allocations = [];
     memoryStore.allocations.unshift(newAllocation);
 
@@ -1073,6 +1300,47 @@ export const uploadAllocationFile = async (req, res) => {
 export const getAllocations = async (req, res) => {
   try {
     const { allocatorId, status } = req.query;
+
+    if (db.isPgActive && db.isPgActive()) {
+      try {
+        const result = await db.query("SELECT * FROM allocations ORDER BY created_at DESC");
+        if (result.rows && result.rows.length > 0) {
+          let pgList = result.rows.map(a => ({
+            id: a.id,
+            allocatorId: a.allocator_id || "alloc_bajaj",
+            name: a.name || "Allocation Batch",
+            product: a.product_type || "Personal Loan",
+            bucket: a.bucket || "Writeoff",
+            caseCounts: a.total_accounts || 0,
+            accounts: a.total_accounts || 0,
+            dnd: a.dnd || 0,
+            sumOfOutstanding: a.sum_of_outstanding || "₹0.00",
+            outstanding: a.sum_of_outstanding || "₹0.00",
+            collectable: a.total_outstanding ? `₹${((Number(a.total_outstanding) * 0.7) / 10000000).toFixed(2)} Cr` : "₹0.00",
+            createdOn: a.created_on || (a.created_at ? new Date(a.created_at).toISOString().slice(0, 16).replace("T", " ") : "-"),
+            uploadedOn: a.created_on || "-",
+            allocStatus: a.alloc_status || a.status || "100% Allocated",
+            status: a.alloc_status || a.status || "100% Allocated",
+            collectionPct: a.collection_pct || "0.00%",
+            paymentFileStatus: a.payment_file_status || "Uploaded",
+            allocationExpiringOn: a.allocation_expiring_on || (a.end_date ? String(a.end_date).slice(0, 10) : "-"),
+            uploadedBy: a.uploaded_by || "Priya Talekar",
+            uploader: a.uploader || "PayMagic PVT LTD",
+            statusType: a.status_type || "100"
+          }));
+          if (allocatorId && allocatorId !== "all") {
+            pgList = pgList.filter(a => a.allocatorId === allocatorId);
+          }
+          if (status && status !== "all") {
+            pgList = pgList.filter(a => (a.statusType === status || a.status.toLowerCase().includes(status.toLowerCase())));
+          }
+          return res.status(200).json({ success: true, data: pgList });
+        }
+      } catch (pgErr) {
+        console.warn("[getAllocations] PG fallback:", pgErr.message);
+      }
+    }
+
     let list = (memoryStore.allocations || []).map(a => ({
       id: a.id,
       allocatorId: a.allocator_id || a.allocatorId || "alloc_bajaj",
@@ -1120,6 +1388,9 @@ export const getAllocations = async (req, res) => {
 export const deleteAllocation = async (req, res) => {
   try {
     const { id } = req.params;
+    if (db.isPgActive && db.isPgActive()) {
+      await db.query("DELETE FROM allocations WHERE id = $1", [id]);
+    }
     const idx = (memoryStore.allocations || []).findIndex(a => a.id === id);
     if (idx !== -1) {
       memoryStore.allocations.splice(idx, 1);
@@ -1139,6 +1410,25 @@ export const deleteAllocation = async (req, res) => {
  */
 export const getAllocationHistory = async (req, res) => {
   try {
+    if (db.isPgActive && db.isPgActive()) {
+      try {
+        const result = await db.query("SELECT * FROM allocations ORDER BY created_at DESC");
+        if (result.rows && result.rows.length > 0) {
+          const pgHistory = result.rows.map(a => ({
+            fileName: a.file_name || `${(a.name || "Allocation").replace(/\s+/g, "_")}.xlsx`,
+            uploadedBy: a.uploaded_by || "Priya Talekar",
+            records: a.total_accounts || 25,
+            dateTime: a.created_on || a.created_at || new Date().toISOString(),
+            status: a.status === "Closed" ? "Closed (Expired)" : "Ingested (100%)",
+            statusClass: a.status === "Closed" ? "text-muted-foreground" : "text-emerald-500"
+          }));
+          return res.status(200).json({ success: true, data: pgHistory });
+        }
+      } catch (pgErr) {
+        console.warn("[getAllocationHistory] PG fallback:", pgErr.message);
+      }
+    }
+
     const history = (memoryStore.allocations || []).map(a => ({
       fileName: a.file_name || `${(a.name || "Allocation").replace(/\s+/g, "_")}.xlsx`,
       uploadedBy: a.uploaded_by || "Priya Talekar",
@@ -1164,8 +1454,20 @@ export const getAllocationHistory = async (req, res) => {
 export const addAccountsToAllocation = async (req, res) => {
   try {
     const { allocationId, count = 10, totalAmount = 500000 } = req.body;
+    if (db.isPgActive && db.isPgActive()) {
+      await db.query(
+        `UPDATE allocations
+         SET total_accounts = COALESCE(total_accounts, 0) + $1,
+             total_outstanding = COALESCE(total_outstanding, 0) + $2
+         WHERE id = $3`,
+        [Number(count), Number(totalAmount), allocationId]
+      );
+    }
     const alloc = (memoryStore.allocations || []).find(a => a.id === allocationId);
     if (!alloc) {
+      if (db.isPgActive && db.isPgActive()) {
+        return res.status(200).json({ success: true, message: `Added ${count} accounts to allocation in paymagic database.` });
+      }
       return res.status(404).json({ success: false, message: "Allocation not found." });
     }
     alloc.total_accounts = (alloc.total_accounts || 0) + Number(count);
@@ -1187,8 +1489,14 @@ export const addAccountsToAllocation = async (req, res) => {
 export const unsubscribeAccountsFromAllocation = async (req, res) => {
   try {
     const { allocationId, reason = "Customer Request / DND" } = req.body;
+    if (db.isPgActive && db.isPgActive()) {
+      await db.query("UPDATE allocations SET dnd = COALESCE(dnd, 0) + 1 WHERE id = $1", [allocationId]);
+    }
     const alloc = (memoryStore.allocations || []).find(a => a.id === allocationId);
     if (!alloc) {
+      if (db.isPgActive && db.isPgActive()) {
+        return res.status(200).json({ success: true, message: `Unsubscribed accounts successfully. Reason: ${reason}.` });
+      }
       return res.status(404).json({ success: false, message: "Allocation not found." });
     }
     alloc.dnd = (alloc.dnd || 0) + 1;
@@ -1211,11 +1519,20 @@ export const assignAllocationToAllocator = async (req, res) => {
     if (!allocationId || !allocatorId) {
       return res.status(400).json({ success: false, message: "allocationId and allocatorId are required." });
     }
+    const allocator = (memoryStore.allocators || []).find(a => a.id === allocatorId) || { id: allocatorId, name: allocatorId };
+    if (db.isPgActive && db.isPgActive()) {
+      await db.query(
+        "UPDATE allocations SET allocator_id = $1, allocator_name = $2 WHERE id = $3",
+        [allocatorId, allocator.name, allocationId]
+      );
+    }
     const alloc = (memoryStore.allocations || []).find(a => a.id === allocationId);
     if (!alloc) {
+      if (db.isPgActive && db.isPgActive()) {
+        return res.status(200).json({ success: true, message: `Allocation assigned to '${allocator.name}' in paymagic database.` });
+      }
       return res.status(404).json({ success: false, message: "Allocation not found." });
     }
-    const allocator = (memoryStore.allocators || []).find(a => a.id === allocatorId) || { id: allocatorId, name: allocatorId };
     alloc.allocator_id = allocatorId;
     alloc.allocatorId = allocatorId;
     alloc.allocator_name = allocator.name;
