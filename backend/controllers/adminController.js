@@ -331,13 +331,12 @@ export const createAllocator = async (req, res) => {
     }
 
     const cleanCode = code.trim().toUpperCase();
-    const cleanId = `alloc_${cleanCode.toLowerCase().replace(/[^a-z0-9]/g, "_")}`;
+    const strongId = `alloc_${uuidv4()}`;
     memoryStore.allocators = memoryStore.allocators || [];
-    const existingIdx = memoryStore.allocators.findIndex(a => a.id === cleanId || a.code === cleanCode);
-    const defaultCallerIds = DEFAULT_ALLOCATOR_CALLER_IDS[cleanId] || ["+91 70381 55166"];
+    const defaultCallerIds = ["+91 70381 55166"];
 
     const newAllocator = {
-      id: cleanId,
+      id: strongId,
       organization_id: "org_paymagic",
       name: name.trim(),
       code: cleanCode,
@@ -363,15 +362,7 @@ export const createAllocator = async (req, res) => {
         `INSERT INTO allocators (
           id, organization_id, name, code, client_type, contact_person,
           contact_email, contact_phone, company, caller_ids, status
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)
-        ON CONFLICT (id) DO UPDATE SET
-          name = EXCLUDED.name,
-          code = EXCLUDED.code,
-          client_type = EXCLUDED.client_type,
-          contact_person = EXCLUDED.contact_person,
-          contact_email = EXCLUDED.contact_email,
-          contact_phone = EXCLUDED.contact_phone,
-          updated_at = CURRENT_TIMESTAMP`,
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11)`,
         [
           newAllocator.id, newAllocator.organization_id, newAllocator.name, newAllocator.code,
           newAllocator.client_type, newAllocator.contact_person, newAllocator.contact_email,
@@ -381,11 +372,7 @@ export const createAllocator = async (req, res) => {
       );
     }
 
-    if (existingIdx !== -1) {
-      memoryStore.allocators[existingIdx] = { ...memoryStore.allocators[existingIdx], ...newAllocator };
-    } else {
-      memoryStore.allocators.unshift(newAllocator);
-    }
+    memoryStore.allocators.unshift(newAllocator);
 
     return res.status(201).json({ success: true, message: "Allocator created successfully in paymagic database.", data: newAllocator });
   } catch (err) {
