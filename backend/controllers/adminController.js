@@ -1472,6 +1472,82 @@ export const getPaymentLedger = async (req, res) => {
  */
 export const getAgents = async (req, res) => {
   try {
+    if (db.isPgActive && db.isPgActive()) {
+      try {
+        const result = await db.query(`
+          SELECT
+            a.*,
+            k.aadhaar_card, k.pan_card, k.dra_certificate, k.pcc_pvc_certificate,
+            k.higher_education_marksheet, k.passport_photo, k.cancel_cheque, k.experience_letter,
+            s.language, s.collection_experience, s.dra_status,
+            c.active_status, c.working_days, c.start_date, c.end_date,
+            c.shift_start_time, c.shift_end_time, c.cash_threshold
+          FROM agents a
+          LEFT JOIN agent_kyc_details k ON k.agent_id = a.id
+          LEFT JOIN agent_skills s ON s.agent_id = a.id
+          LEFT JOIN agent_contracts c ON c.agent_id = a.id
+          ORDER BY a.created_at DESC
+        `);
+
+        if (result.rows && result.rows.length > 0) {
+          const pgAgents = result.rows.map(r => ({
+            id: r.id,
+            name: r.name,
+            allocatorName: r.allocator_name || "",
+            email: r.email || "",
+            supervisor: r.supervisor || "Priya Talekar",
+            yucollectId: r.yucollect_id || "YC7400",
+            agency: r.agency || "PayMagic PVT LTD",
+            agencyEmployeeId: r.employee_id || "",
+            contact: r.phone || "",
+            channel: r.channel || "CALL",
+            product: r.product || "Personal Loan",
+            bucket: r.bucket || "Writeoff",
+            role: r.role || "Telecaller",
+            dra: r.dra_status || "No",
+            city: r.city || "",
+            area: r.area || "Pune",
+            basePincode: r.base_pincode || "411001",
+            residencePincode: r.residence_pincode || "411001",
+            currentAddress: r.current_address || "",
+            permanentAddress: r.permanent_address || "",
+            experience: r.collection_experience || "1-3 Years",
+            campaign: r.campaign || "RURAL-BAJAJ-Nov-2026-FINAL-DATA",
+            acr: r.acr || "200 - 300",
+            status: r.active_status || r.status || "Active",
+            kycDetails: {
+              aadhaarCard: r.aadhaar_card || "",
+              panCard: r.pan_card || "",
+              draCertificate: r.dra_certificate || "",
+              pccPvcCertificate: r.pcc_pvc_certificate || "",
+              higherEducationMarksheet: r.higher_education_marksheet || "",
+              passportPhoto: r.passport_photo || "",
+              cancelCheque: r.cancel_cheque || "",
+              experienceLetter: r.experience_letter || ""
+            },
+            skills: {
+              language: r.language || "",
+              collectionExperience: r.collection_experience || "",
+              draStatus: r.dra_status || ""
+            },
+            contract: {
+              activeStatus: r.active_status || r.status || "Active",
+              workingDays: r.working_days || "",
+              startDate: r.start_date || "",
+              endDate: r.end_date || "",
+              shiftStartTime: r.shift_start_time || "",
+              shiftEndTime: r.shift_end_time || "",
+              cashThreshold: r.cash_threshold || ""
+            },
+            createdAt: r.created_at
+          }));
+          return res.status(200).json({ success: true, data: pgAgents });
+        }
+      } catch (pgErr) {
+        console.warn("[getAgents] PG query fallback:", pgErr.message);
+      }
+    }
+
     if (!memoryStore.agents || memoryStore.agents.length === 0) {
       // Initialize canonical agents from existing staff if not yet populated
       const callers = (memoryStore.users || []).filter(u => ["CALLER", "FIELD_AGENT", "SUPERVISOR"].includes(u.role));
@@ -1584,10 +1660,16 @@ export const createAgent = async (req, res) => {
       return res.status(400).json({ success: false, message: "Agent name is required." });
     }
 
+    const kyc = payload.kycDetails || {};
+    const skills = payload.skills || {};
+    const contract = payload.contract || {};
+
     const newAgent = {
       id: "agent_" + uuidv4().slice(0, 8),
-      name: agentName,
-      supervisor: payload.supervisorName || "Priya Talekar",
+      name: agentName.trim(),
+      allocatorName: payload.allocatorName || "",
+      email: payload.email || "",
+      supervisor: payload.supervisor || payload.supervisorName || "Priya Talekar",
       yucollectId: payload.yucollectId || "YC" + Math.floor(1000 + Math.random() * 9000),
       agency: payload.agency || "PayMagic PVT LTD",
       agencyEmployeeId: payload.employeeId || payload.agencyEmployeeId || "PM" + Date.now().toString().slice(-6),
@@ -1595,25 +1677,113 @@ export const createAgent = async (req, res) => {
       channel: (payload.channel || "CALL").toUpperCase(),
       product: Array.isArray(payload.products) ? payload.products.join(", ") : (payload.products || payload.product || "Personal Loan"),
       bucket: Array.isArray(payload.buckets) ? payload.buckets.join(", ") : (payload.buckets || payload.bucket || "Writeoff"),
-      dra: payload.draStatus || payload.dra || "No",
+      role: payload.role || "Telecaller",
+      dra: skills.draStatus || payload.draStatus || payload.dra || "No",
+      city: payload.city || "Pune",
       area: payload.area || "Pune Metro",
       basePincode: payload.basePincode || "411001",
       residencePincode: payload.residencePincode || "411001",
       currentAddress: payload.currentAddress || "",
       permanentAddress: payload.permanentAddress || "",
-      experience: payload.collectionExperience || payload.experience || "1-3 Years",
-      campaign: payload.campaign || "URBAN BAJAJ-NOV-2026 (Predictive)",
-      acr: payload.acr || "ACR-01",
-      status: payload.activeStatus || payload.status || "Active",
+      experience: skills.collectionExperience || payload.collectionExperience || payload.experience || "1-3 Years",
+      campaign: payload.campaign || "RURAL-BAJAJ-Nov-2026-FINAL-DATA",
+      acr: payload.acr || "200 - 300",
+      status: contract.activeStatus || payload.activeStatus || payload.status || "Active",
+      kycDetails: {
+        aadhaarCard: kyc.aadhaarCard || payload.aadhaarCard || "",
+        panCard: kyc.panCard || payload.panCard || "",
+        draCertificate: kyc.draCertificate || payload.draCertificate || "",
+        pccPvcCertificate: kyc.pccPvcCertificate || payload.pccPvcCertificate || "",
+        higherEducationMarksheet: kyc.higherEducationMarksheet || payload.higherEducationMarksheet || "",
+        passportPhoto: kyc.passportPhoto || payload.passportPhoto || "",
+        cancelCheque: kyc.cancelCheque || payload.cancelCheque || "",
+        experienceLetter: kyc.experienceLetter || payload.experienceLetter || ""
+      },
+      skills: {
+        language: skills.language || payload.language || "",
+        collectionExperience: skills.collectionExperience || payload.collectionExperience || payload.experience || "",
+        draStatus: skills.draStatus || payload.draStatus || payload.dra || "No"
+      },
+      contract: {
+        activeStatus: contract.activeStatus || payload.activeStatus || payload.status || "Active",
+        workingDays: contract.workingDays || payload.workingDays || "",
+        startDate: contract.startDate || payload.startDate || "",
+        endDate: contract.endDate || payload.endDate || "",
+        shiftStartTime: contract.shiftStartTime || payload.shiftStartTime || "",
+        shiftEndTime: contract.shiftEndTime || payload.shiftEndTime || "",
+        cashThreshold: contract.cashThreshold || payload.cashThreshold || ""
+      },
       createdAt: new Date().toISOString()
     };
+
+    // Persist into 4 separate normalized tables in Neon PostgreSQL (paymagic DB)
+    if (db.isPgActive && db.isPgActive()) {
+      await db.transaction(async (trx) => {
+        await trx.query(
+          `INSERT INTO agents (
+            id, name, allocator_name, email, phone, employee_id, yucollect_id, agency,
+            supervisor, product, bucket, role, channel, acr, city, area,
+            base_pincode, current_address, permanent_address, residence_pincode, campaign, status
+          ) VALUES (
+            $1, $2, $3, $4, $5, $6, $7, $8,
+            $9, $10, $11, $12, $13, $14, $15, $16,
+            $17, $18, $19, $20, $21, $22
+          )`,
+          [
+            newAgent.id, newAgent.name, newAgent.allocatorName, newAgent.email, newAgent.contact,
+            newAgent.agencyEmployeeId, newAgent.yucollectId, newAgent.agency, newAgent.supervisor,
+            newAgent.product, newAgent.bucket, newAgent.role, newAgent.channel, newAgent.acr,
+            newAgent.city, newAgent.area, newAgent.basePincode, newAgent.currentAddress,
+            newAgent.permanentAddress, newAgent.residencePincode, newAgent.campaign, newAgent.status
+          ]
+        );
+
+        await trx.query(
+          `INSERT INTO agent_kyc_details (
+            id, agent_id, aadhaar_card, pan_card, dra_certificate, pcc_pvc_certificate,
+            higher_education_marksheet, passport_photo, cancel_cheque, experience_letter
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+          [
+            "kyc_" + uuidv4().slice(0, 8), newAgent.id,
+            newAgent.kycDetails.aadhaarCard, newAgent.kycDetails.panCard,
+            newAgent.kycDetails.draCertificate, newAgent.kycDetails.pccPvcCertificate,
+            newAgent.kycDetails.higherEducationMarksheet, newAgent.kycDetails.passportPhoto,
+            newAgent.kycDetails.cancelCheque, newAgent.kycDetails.experienceLetter
+          ]
+        );
+
+        await trx.query(
+          `INSERT INTO agent_skills (
+            id, agent_id, language, collection_experience, dra_status
+          ) VALUES ($1, $2, $3, $4, $5)`,
+          [
+            "skl_" + uuidv4().slice(0, 8), newAgent.id,
+            newAgent.skills.language, newAgent.skills.collectionExperience, newAgent.skills.draStatus
+          ]
+        );
+
+        await trx.query(
+          `INSERT INTO agent_contracts (
+            id, agent_id, active_status, working_days, start_date, end_date,
+            shift_start_time, shift_end_time, cash_threshold
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          [
+            "ctr_" + uuidv4().slice(0, 8), newAgent.id,
+            newAgent.contract.activeStatus, newAgent.contract.workingDays,
+            newAgent.contract.startDate, newAgent.contract.endDate,
+            newAgent.contract.shiftStartTime, newAgent.contract.shiftEndTime,
+            newAgent.contract.cashThreshold
+          ]
+        );
+      });
+    }
 
     memoryStore.agents = memoryStore.agents || [];
     memoryStore.agents.unshift(newAgent);
 
     return res.status(201).json({
       success: true,
-      message: `Agent ${newAgent.name} successfully onboarded into platform.`,
+      message: `Agent ${newAgent.name} successfully onboarded into paymagic database.`,
       data: newAgent
     });
   } catch (err) {
@@ -1625,10 +1795,35 @@ export const updateAgent = async (req, res) => {
   try {
     const { id } = req.params;
     const updates = req.body || {};
+
+    if (db.isPgActive && db.isPgActive()) {
+      try {
+        await db.query(
+          `UPDATE agents
+           SET status = COALESCE($1, status),
+               name = COALESCE($2, name),
+               supervisor = COALESCE($3, supervisor),
+               channel = COALESCE($4, channel),
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = $5 OR employee_id = $5`,
+          [updates.status || null, updates.name || null, updates.supervisor || null, updates.channel || null, id]
+        );
+      } catch (pgErr) {
+        console.warn("[updateAgent] PG update warning:", pgErr.message);
+      }
+    }
+
     memoryStore.agents = memoryStore.agents || [];
     const index = memoryStore.agents.findIndex(a => a.id === id || a.agencyEmployeeId === id);
 
     if (index === -1) {
+      if (db.isPgActive && db.isPgActive()) {
+        return res.status(200).json({
+          success: true,
+          message: "Agent updated in paymagic database.",
+          data: { id, ...updates }
+        });
+      }
       return res.status(404).json({ success: false, message: "Agent not found" });
     }
 

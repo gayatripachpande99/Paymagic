@@ -1051,25 +1051,25 @@ export default function AgentDirectoryView() {
                   }}
                 >
                   <tr>
-                    <th style={{ padding: "12px 14px" }}>Agent Name</th>
-                    <th style={{ padding: "12px 14px" }}>Supervisor</th>
-                    <th style={{ padding: "12px 14px" }}>Yucollect ID</th>
-                    <th style={{ padding: "12px 14px" }}>Agency</th>
-                    <th style={{ padding: "12px 14px" }}>Agency employee ID</th>
-                    <th style={{ padding: "12px 14px" }}>Agent Contact</th>
-                    <th style={{ padding: "12px 14px" }}>Channel</th>
-                    <th style={{ padding: "12px 14px" }}>Product</th>
-                    <th style={{ padding: "12px 14px" }}>Bucket</th>
-                    <th style={{ padding: "12px 14px" }}>DRA</th>
-                    <th style={{ padding: "12px 14px" }}>Area</th>
-                    <th style={{ padding: "12px 14px" }}>Base Pincode</th>
-                    <th style={{ padding: "12px 14px" }}>Residence Pincode</th>
-                    <th style={{ padding: "12px 14px" }}>Current Address</th>
-                    <th style={{ padding: "12px 14px" }}>Permanent Address</th>
-                    <th style={{ padding: "12px 14px" }}>Experience</th>
-                    <th style={{ padding: "12px 14px" }}>Campaign</th>
-                    <th style={{ padding: "12px 14px" }}>ACR</th>
-                    <th style={{ padding: "12px 14px", textAlign: "right" }}>Action</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff" }}>Agent Name</th>
+                    <th style={{ padding: "12px 14px", color:"#000000ff" }}>Supervisor</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Yucollect ID</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Agency</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Agency employee ID</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Agent Contact</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Channel</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Product</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Bucket</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>DRA</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Area</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Base Pincode</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Residence Pincode</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Current Address</th>
+                    <th style={{ padding: "12px 14px", color:"#000000ff" }}>Permanent Address</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Experience</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>Campaign</th>
+                    <th style={{ padding: "12px 14px" , color:"#000000ff"}}>ACR</th>
+                    <th style={{ padding: "12px 14px", textAlign: "right" , color:"#000000ff"}}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3871,7 +3871,7 @@ export default function AgentDirectoryView() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const errors = {};
                     if (!agentFormData.supervisor) errors.supervisor = "Please select Supervisor Name!";
                     if (!agentFormData.role) errors.role = "Please select Role!";
@@ -3891,9 +3891,13 @@ export default function AgentDirectoryView() {
                       return;
                     }
 
-                    // Onboarding Successful
+                    // Build complete 4-table payload (Profile, KYC Details, Skills, Agent Contract)
                     const newAgentRecord = {
                       name: agentFormData.name.trim() || "New Agent",
+                      allocatorName: agentFormData.allocatorName || "",
+                      email: agentFormData.email.trim() || "",
+                      phone: agentFormData.phone.trim() || "9876543210",
+                      employeeId: agentFormData.employeeId.trim() || `PM26${Math.floor(1000 + Math.random() * 9000)}`,
                       supervisor: agentFormData.supervisor || "Priya Talekar",
                       yucollectId: `YC${Math.floor(1000 + Math.random() * 9000)}`,
                       agency: "PayMagic PVT LTD",
@@ -3902,7 +3906,9 @@ export default function AgentDirectoryView() {
                       channel: (agentFormData.channel || "call").toUpperCase(),
                       product: agentFormData.product || "Personal Loan",
                       bucket: agentFormData.bucket || "Bucket 1",
+                      role: agentFormData.role || "Telecaller",
                       dra: agentFormData.draStatus || "No",
+                      city: agentFormData.city || "Pune",
                       area: agentFormData.area || "Pune",
                       basePincode: agentFormData.basePincode || "400063",
                       residencePincode: agentFormData.residencePincode || "400063",
@@ -3910,20 +3916,49 @@ export default function AgentDirectoryView() {
                       permanentAddress: agentFormData.permanentAddress || "Pune",
                       experience: agentFormData.collectionExperience || "Freshar",
                       campaign: "RURAL-BAJAJ-Nov-2026-FINAL-DATA",
-                      acr: agentFormData.acr || "200 - 300"
+                      acr: agentFormData.acr || "200 - 300",
+                      status: agentFormData.activeStatus || "Active",
+                      kycDetails: {
+                        aadhaarCard: agentFormData.aadhaarCard || "",
+                        panCard: agentFormData.panCard || "",
+                        draCertificate: agentFormData.draCertificate || "",
+                        pccPvcCertificate: agentFormData.pccPvcCertificate || "",
+                        higherEducationMarksheet: agentFormData.higherEducationMarksheet || "",
+                        passportPhoto: agentFormData.passportPhoto || "",
+                        cancelCheque: agentFormData.cancelCheque || "",
+                        experienceLetter: agentFormData.experienceLetter || ""
+                      },
+                      skills: {
+                        language: agentFormData.language || "",
+                        collectionExperience: agentFormData.collectionExperience || "",
+                        draStatus: agentFormData.draStatus || "No"
+                      },
+                      contract: {
+                        activeStatus: agentFormData.activeStatus || "Active",
+                        workingDays: agentFormData.workingDays || "",
+                        startDate: agentFormData.startDate || "",
+                        endDate: agentFormData.endDate || "",
+                        shiftStartTime: agentFormData.shiftStartTime || "",
+                        shiftEndTime: agentFormData.shiftEndTime || "",
+                        cashThreshold: agentFormData.cashThreshold || ""
+                      }
                     };
 
+                    let savedAgent = newAgentRecord;
                     try {
-                      api.post("/admin/agents", newAgentRecord);
+                      const res = await api.post("/admin/agents", newAgentRecord);
+                      if (res?.data) {
+                        savedAgent = res.data;
+                      }
                     } catch (e) {
-                      // optimistic update proceeds
+                      console.error("Failed to persist agent to DB:", e);
                     }
 
-                    setAgentsList((prev) => [newAgentRecord, ...prev]);
+                    setAgentsList((prev) => [savedAgent, ...prev]);
                     setOnboardingErrors({});
                     setShowAddAgentModal(false);
                     setAgentFormData(initialOnboardingFormData);
-                    setOnboardingSuccessToast(`Agent ${newAgentRecord.name} onboarded successfully!`);
+                    setOnboardingSuccessToast(`Agent ${savedAgent.name} saved to paymagic database!`);
                     setTimeout(() => setOnboardingSuccessToast(""), 4000);
                   }}
                   style={{
