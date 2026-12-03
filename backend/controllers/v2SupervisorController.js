@@ -1,0 +1,872 @@
+import { v4 as uuidv4 } from "uuid";
+import * as XLSX from "xlsx";
+import db, { memoryStore } from "../config/db.js";
+
+function ensureMemoryV2() {
+  if (!memoryStore.v2_works) memoryStore.v2_works = [];
+  if (!memoryStore.v2_work_clients) memoryStore.v2_work_clients = [];
+  if (!memoryStore.v2_campaigns) memoryStore.v2_campaigns = [];
+  if (!memoryStore.v2_campaign_records) memoryStore.v2_campaign_records = [];
+  if (!memoryStore.v2_agents) memoryStore.v2_agents = [];
+  if (!memoryStore.v2_agent_assignments) memoryStore.v2_agent_assignments = [];
+}
+
+function parseJsonField(val, fallback) {
+  if (val == null) return fallback;
+  if (typeof val === "string") {
+    try {
+      return JSON.parse(val);
+    } catch {
+      return fallback;
+    }
+  }
+  return val;
+}
+
+// ── 1. WORKS & HISTORY ─────────────────────────────────────────────────────
+export const getWorks = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    let works = [];
+
+    if (db.isConfigured) {
+      const result = await db.query(
+        `SELECT w.*,
+          (SELECT COUNT(*)::int FROM v2_work_clients c WHERE c.work_id = w.id) AS client_count,
+          (SELECT COUNT(*)::int FROM v2_campaigns cmp WHERE cmp.work_id = w.id) AS campaign_count,
+          (SELECT COUNT(*)::int FROM v2_campaign_records r
+            JOIN v2_campaigns cmp ON cmp.id = r.campaign_id
+            WHERE cmp.work_id = w.id) AS total_records,
+          (SELECT COUNT(*)::int FROM v2_campaign_records r
+            JOIN v2_campaigns cmp ON cmp.id = r.campaign_id
+            WHERE cmp.work_id = w.id AND r.status = 'PROCEEDED') AS proceeded_records
+        FROM v2_works w
+        ORDER BY w.created_at DESC`
+      );
+      works = result.rows.map((w) => ({
+        ...w,
+        is_history_eligible: Number(w.total_records) > 0 && Number(w.proceeded_records) >= Number(w.total_records)
+      }));
+    } else {
+      works = memoryStore.v2_works.map((w) => {
+        const clients = memoryStore.v2_work_clients.filter((c) => c.work_id === w.id);
+        const campaigns = memoryStore.v2_campaigns.filter((cmp) => cmp.work_id === w.id);
+        const campIds = new Set(campaigns.map((c) => c.id));
+        const records = memoryStore.v2_campaign_records.filter((r) => campIds.has(r.campaign_id));
+        const proceeded = records.filter((r) => r.status === "PROCEEDED").length;
+        return {
+          ...w,
+          client_count: clients.length,
+          campaign_count: campaigns.length,
+          total_records: records.length,
+          proceeded_records: proceeded,
+          is_history_eligible: records.length > 0 && proceeded >= records.length
+        };
+      });
+    }
+
+    const historyWorks = works.filter((w) => w.is_history_eligible);
+    return res.status(200).json({ success: true, data: { works, historyWorks } });
+  } catch (err) {
+    console.error("V2 getWorks error:", err);
+    return res.status(500).json({ success: false, message: "Failed to load works." });
+  }
+};
+
+export const createWork = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { name, description } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: "Work name is required (e.g. November 2026)." });
+    }
+
+    const work = {
+      id: `work_${uuidv4()}`,
+      name: name.trim(),
+      description: (description || "").trim(),
+      created_by: req.user?.fullName || req.user?.email || "Supervisor",
+      created_at: new Date().toISOString(),
+      client_count: 0,
+      campaign_count: 0,
+      total_records: 0,
+      proceeded_records: 0,
+      is_history_eligible: false
+    };
+
+    if (db.isConfigured) {
+      await db.query(
+        `INSERT INTO v2_works (id, name, description, created_by) VALUES ($1, $2, $3, $4)`,
+        [work.id, work.name, work.description, work.created_by]
+      );
+    }
+    memoryStore.v2_works.unshift(work);
+
+    return res.status(201).json({ success: true, message: "Work created successfully.", data: work });
+  } catch (err) {
+    console.error("V2 createWork error:", err);
+    return res.status(500).json({ success: false, message: "Failed to create work." });
+  }
+};
+
+// ── 2. WORK CLIENTS ────────────────────────────────────────────────────────
+export const getWorkClients = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { workId } = req.params;
+    let work = null;
+    let clients = [];
+
+    if (db.isConfigured) {
+      const wRes = await db.query(`SELECT * FROM v2_works WHERE id = $1`, [workId]);
+      if (wRes.rows.length === 0) {
+        return res.status(404).json({ success: false, message: "Work not found." });
+      }
+      work = wRes.rows[0];
+
+      const cRes = await db.query(
+        `SELECT c.*,
+          (SELECT COUNT(*)::int FROM v2_campaigns cmp WHERE cmp.client_id = c.id) AS campaign_count
+        FROM v2_work_clients c
+        WHERE c.work_id = $1
+        ORDER BY c.created_at DESC`,
+        [workId]
+      );
+      clients = cRes.rows.map((c) => ({
+        ...c,
+        caller_ids: parseJsonField(c.caller_ids, ["+91 70381 55166"])
+      }));
+    } else {
+      work = memoryStore.v2_works.find((w) => w.id === workId);
+      if (!work) return res.status(404).json({ success: false, message: "Work not found." });
+      clients = memoryStore.v2_work_clients
+        .filter((c) => c.work_id === workId)
+        .map((c) => ({
+          ...c,
+          campaign_count: memoryStore.v2_campaigns.filter((cmp) => cmp.client_id === c.id).length
+        }));
+    }
+
+    return res.status(200).json({ success: true, data: { work, clients } });
+  } catch (err) {
+    console.error("V2 getWorkClients error:", err);
+    return res.status(500).json({ success: false, message: "Failed to load work clients." });
+  }
+};
+
+export const createWorkClient = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { workId } = req.params;
+    const { name, callerIds } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: "Client name is required." });
+    }
+
+    const client = {
+      id: `v2cli_${uuidv4()}`,
+      work_id: workId,
+      name: name.trim(),
+      caller_ids: Array.isArray(callerIds) && callerIds.length > 0 ? callerIds : ["+91 70381 55166"],
+      campaign_count: 0,
+      created_at: new Date().toISOString()
+    };
+
+    if (db.isConfigured) {
+      await db.query(
+        `INSERT INTO v2_work_clients (id, work_id, name, caller_ids) VALUES ($1, $2, $3, $4::jsonb)`,
+        [client.id, client.work_id, client.name, JSON.stringify(client.caller_ids)]
+      );
+    }
+    memoryStore.v2_work_clients.unshift(client);
+
+    return res.status(201).json({ success: true, message: "Client added to work.", data: client });
+  } catch (err) {
+    console.error("V2 createWorkClient error:", err);
+    return res.status(500).json({ success: false, message: "Failed to create client." });
+  }
+};
+
+export const addClientCallerId = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { clientId } = req.params;
+    const { addNumber } = req.body;
+    const cleanNum = (addNumber || "").trim();
+    if (!cleanNum) {
+      return res.status(400).json({ success: false, message: "Phone number is required." });
+    }
+
+    let updatedIds = [cleanNum];
+    if (db.isConfigured) {
+      const existing = await db.query(`SELECT caller_ids FROM v2_work_clients WHERE id = $1`, [clientId]);
+      if (existing.rows.length === 0) {
+        return res.status(404).json({ success: false, message: "Client not found." });
+      }
+      const current = parseJsonField(existing.rows[0].caller_ids, []);
+      updatedIds = current.includes(cleanNum) ? current : [...current, cleanNum];
+      await db.query(`UPDATE v2_work_clients SET caller_ids = $1::jsonb WHERE id = $2`, [
+        JSON.stringify(updatedIds),
+        clientId
+      ]);
+    } else {
+      const idx = memoryStore.v2_work_clients.findIndex((c) => c.id === clientId);
+      if (idx !== -1) {
+        const current = memoryStore.v2_work_clients[idx].caller_ids || [];
+        updatedIds = current.includes(cleanNum) ? current : [...current, cleanNum];
+        memoryStore.v2_work_clients[idx].caller_ids = updatedIds;
+      }
+    }
+
+    return res.status(200).json({ success: true, data: { callerIds: updatedIds } });
+  } catch (err) {
+    console.error("V2 addClientCallerId error:", err);
+    return res.status(500).json({ success: false, message: "Failed to add caller ID." });
+  }
+};
+
+// ── 3. CLIENT CAMPAIGNS & IMMUTABLE FILE UPLOAD ────────────────────────────
+export const getClientCampaigns = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { clientId } = req.params;
+    let client = null;
+    let work = null;
+    let campaigns = [];
+
+    if (db.isConfigured) {
+      const cRes = await db.query(`SELECT * FROM v2_work_clients WHERE id = $1`, [clientId]);
+      if (cRes.rows.length === 0) {
+        return res.status(404).json({ success: false, message: "Client not found." });
+      }
+      client = {
+        ...cRes.rows[0],
+        caller_ids: parseJsonField(cRes.rows[0].caller_ids, ["+91 70381 55166"])
+      };
+
+      const wRes = await db.query(`SELECT * FROM v2_works WHERE id = $1`, [client.work_id]);
+      work = wRes.rows[0] || null;
+
+      const cmpRes = await db.query(
+        `SELECT cmp.*,
+          (SELECT COUNT(*)::int FROM v2_campaign_records r WHERE r.campaign_id = cmp.id AND r.status = 'PROCEEDED') AS proceeded_records,
+          (SELECT COUNT(*)::int FROM v2_campaign_records r WHERE r.campaign_id = cmp.id AND r.assigned_agent_id IS NOT NULL) AS assigned_records
+        FROM v2_campaigns cmp
+        WHERE cmp.client_id = $1
+        ORDER BY cmp.created_at DESC`,
+        [clientId]
+      );
+      campaigns = cmpRes.rows.map((cmp) => ({
+        ...cmp,
+        working_days: parseJsonField(cmp.working_days, []),
+        caller_ids: parseJsonField(cmp.caller_ids, []),
+        file_columns: parseJsonField(cmp.file_columns, [])
+      }));
+    } else {
+      client = memoryStore.v2_work_clients.find((c) => c.id === clientId);
+      if (!client) return res.status(404).json({ success: false, message: "Client not found." });
+      work = memoryStore.v2_works.find((w) => w.id === client.work_id) || null;
+      campaigns = memoryStore.v2_campaigns
+        .filter((cmp) => cmp.client_id === clientId)
+        .map((cmp) => {
+          const recs = memoryStore.v2_campaign_records.filter((r) => r.campaign_id === cmp.id);
+          return {
+            ...cmp,
+            proceeded_records: recs.filter((r) => r.status === "PROCEEDED").length,
+            assigned_records: recs.filter((r) => r.assigned_agent_id).length
+          };
+        });
+    }
+
+    return res.status(200).json({ success: true, data: { work, client, campaigns } });
+  } catch (err) {
+    console.error("V2 getClientCampaigns error:", err);
+    return res.status(500).json({ success: false, message: "Failed to load client campaigns." });
+  }
+};
+
+export const createClientCampaign = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { clientId } = req.params;
+
+    const name = (req.body.name || "").trim();
+    const category = (req.body.category || "").trim().toUpperCase();
+    const workingDays = parseJsonField(req.body.workingDays, []);
+    const ringTimeSeconds = req.body.ringTimeSeconds ? Number(req.body.ringTimeSeconds) : null;
+    const ratio = req.body.ratio ? String(req.body.ratio) : "";
+    const autoDisposeWrapupTime =
+      req.body.autoDisposeWrapupTime !== undefined && req.body.autoDisposeWrapupTime !== ""
+        ? Number(req.body.autoDisposeWrapupTime)
+        : null;
+    const callerIds = parseJsonField(req.body.callerIds, []);
+    const enableAutochurn = req.body.enableAutochurn === true || req.body.enableAutochurn === "true";
+    const enableIntensity = req.body.enableIntensity === true || req.body.enableIntensity === "true";
+
+    if (!name) return res.status(400).json({ success: false, message: "Campaign Name is required." });
+    if (!["PREDICTIVE", "MANUAL", "INBOUND"].includes(category)) {
+      return res.status(400).json({ success: false, message: "Valid Campaign Type (PREDICTIVE, MANUAL, INBOUND) is required." });
+    }
+    if (!Array.isArray(workingDays) || workingDays.length === 0) {
+      return res.status(400).json({ success: false, message: "Please select at least one Working Day." });
+    }
+
+    // Parse uploaded Excel/CSV file (or pre-parsed JSON fallback if sent without multipart)
+    let fileName = "";
+    let parsedRows = [];
+    let fileColumns = [];
+
+    if (req.file) {
+      fileName = req.file.originalname;
+      const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
+      const firstSheet = workbook.SheetNames[0];
+      if (!firstSheet) {
+        return res.status(400).json({ success: false, message: "Uploaded file contains no sheets." });
+      }
+      const sheet = workbook.Sheets[firstSheet];
+      parsedRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+      if (parsedRows.length === 0) {
+        return res.status(400).json({ success: false, message: "Uploaded file contains 0 records." });
+      }
+      fileColumns = Object.keys(parsedRows[0]);
+    } else if (req.body.parsedRows) {
+      fileName = req.body.fileName || "uploaded_file.xlsx";
+      parsedRows = parseJsonField(req.body.parsedRows, []);
+      fileColumns = parsedRows.length > 0 ? Object.keys(parsedRows[0]) : [];
+    } else {
+      return res.status(400).json({ success: false, message: "Campaign data file (.xlsx, .xls, .csv) is required." });
+    }
+
+    // Lookup client & work
+    let client = null;
+    if (db.isConfigured) {
+      const cRes = await db.query(`SELECT * FROM v2_work_clients WHERE id = $1`, [clientId]);
+      if (cRes.rows.length === 0) return res.status(404).json({ success: false, message: "Client not found." });
+      client = cRes.rows[0];
+    } else {
+      client = memoryStore.v2_work_clients.find((c) => c.id === clientId);
+      if (!client) return res.status(404).json({ success: false, message: "Client not found." });
+    }
+
+    const campaignId = `v2cmp_${uuidv4()}`;
+    const campaign = {
+      id: campaignId,
+      work_id: client.work_id,
+      client_id: clientId,
+      name,
+      category,
+      working_days: workingDays,
+      ring_time_seconds: ringTimeSeconds,
+      ratio,
+      auto_dispose_wrapup_time: autoDisposeWrapupTime,
+      caller_ids: callerIds,
+      enable_autochurn: enableAutochurn,
+      enable_intensity: enableIntensity,
+      file_name: fileName,
+      file_columns: fileColumns,
+      is_file_locked: true,
+      total_records: parsedRows.length,
+      proceeded_records: 0,
+      assigned_records: 0,
+      created_at: new Date().toISOString()
+    };
+
+    const records = parsedRows.map((row, idx) => ({
+      id: `v2rec_${uuidv4()}`,
+      campaign_id: campaignId,
+      row_index: idx + 1,
+      row_data: row,
+      status: "PENDING",
+      assigned_agent_id: null,
+      proceeded_at: null,
+      disposition: null,
+      created_at: new Date().toISOString()
+    }));
+
+    if (db.isConfigured) {
+      await db.query(
+        `INSERT INTO v2_campaigns (
+          id, work_id, client_id, name, category, working_days, ring_time_seconds,
+          ratio, auto_dispose_wrapup_time, caller_ids, enable_autochurn, enable_intensity,
+          file_name, file_columns, is_file_locked, total_records
+        ) VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9,$10::jsonb,$11,$12,$13,$14::jsonb,TRUE,$15)`,
+        [
+          campaign.id, campaign.work_id, campaign.client_id, campaign.name, campaign.category,
+          JSON.stringify(campaign.working_days), campaign.ring_time_seconds, campaign.ratio,
+          campaign.auto_dispose_wrapup_time, JSON.stringify(campaign.caller_ids),
+          campaign.enable_autochurn, campaign.enable_intensity, campaign.file_name,
+          JSON.stringify(campaign.file_columns), campaign.total_records
+        ]
+      );
+
+      // Batch insert immutable records
+      for (const rec of records) {
+        await db.query(
+          `INSERT INTO v2_campaign_records (id, campaign_id, row_index, row_data, status)
+           VALUES ($1, $2, $3, $4::jsonb, 'PENDING')`,
+          [rec.id, rec.campaign_id, rec.row_index, JSON.stringify(rec.row_data)]
+        );
+      }
+    }
+
+    memoryStore.v2_campaigns.unshift(campaign);
+    memoryStore.v2_campaign_records.push(...records);
+
+    return res.status(201).json({
+      success: true,
+      message: `Campaign created with ${records.length} immutable records.`,
+      data: campaign
+    });
+  } catch (err) {
+    console.error("V2 createClientCampaign error:", err);
+    return res.status(500).json({ success: false, message: err.message || "Failed to create campaign." });
+  }
+};
+
+// ── 4. CAMPAIGN DETAILS & RECORD/COLUMN ASSIGNMENT ─────────────────────────
+export const getCampaignDetails = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { campaignId } = req.params;
+    let campaign = null;
+    let records = [];
+    let assignments = [];
+
+    if (db.isConfigured) {
+      const cmpRes = await db.query(`SELECT * FROM v2_campaigns WHERE id = $1`, [campaignId]);
+      if (cmpRes.rows.length === 0) {
+        return res.status(404).json({ success: false, message: "Campaign not found." });
+      }
+      const raw = cmpRes.rows[0];
+      campaign = {
+        ...raw,
+        working_days: parseJsonField(raw.working_days, []),
+        caller_ids: parseJsonField(raw.caller_ids, []),
+        file_columns: parseJsonField(raw.file_columns, [])
+      };
+
+      const recRes = await db.query(
+        `SELECT * FROM v2_campaign_records WHERE campaign_id = $1 ORDER BY row_index ASC`,
+        [campaignId]
+      );
+      records = recRes.rows.map((r) => ({
+        ...r,
+        row_data: parseJsonField(r.row_data, {})
+      }));
+
+      const asnRes = await db.query(
+        `SELECT * FROM v2_agent_assignments WHERE campaign_id = $1 ORDER BY assigned_at DESC`,
+        [campaignId]
+      );
+      assignments = asnRes.rows.map((a) => ({
+        ...a,
+        selected_columns: parseJsonField(a.selected_columns, []),
+        record_ids: parseJsonField(a.record_ids, [])
+      }));
+    } else {
+      campaign = memoryStore.v2_campaigns.find((c) => c.id === campaignId);
+      if (!campaign) return res.status(404).json({ success: false, message: "Campaign not found." });
+      records = memoryStore.v2_campaign_records
+        .filter((r) => r.campaign_id === campaignId)
+        .sort((a, b) => a.row_index - b.row_index);
+      assignments = memoryStore.v2_agent_assignments.filter((a) => a.campaign_id === campaignId);
+    }
+
+    return res.status(200).json({ success: true, data: { campaign, records, assignments } });
+  } catch (err) {
+    console.error("V2 getCampaignDetails error:", err);
+    return res.status(500).json({ success: false, message: "Failed to load campaign details." });
+  }
+};
+
+export const assignCampaignRecords = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { campaignId } = req.params;
+    const { agentId, selectedColumns, recordIds, selectAll } = req.body;
+
+    if (!agentId) return res.status(400).json({ success: false, message: "Agent selection is required." });
+    if (!Array.isArray(selectedColumns) || selectedColumns.length === 0) {
+      return res.status(400).json({ success: false, message: "Please tick at least one column to show to the telecaller." });
+    }
+
+    let targetRecordIds = Array.isArray(recordIds) ? recordIds : [];
+    if (selectAll) {
+      if (db.isConfigured) {
+        const allRes = await db.query(`SELECT id FROM v2_campaign_records WHERE campaign_id = $1`, [campaignId]);
+        targetRecordIds = allRes.rows.map((r) => r.id);
+      } else {
+        targetRecordIds = memoryStore.v2_campaign_records
+          .filter((r) => r.campaign_id === campaignId)
+          .map((r) => r.id);
+      }
+    }
+
+    if (targetRecordIds.length === 0) {
+      return res.status(400).json({ success: false, message: "Please select at least one record (or Select All)." });
+    }
+
+    const assignment = {
+      id: `v2asn_${uuidv4()}`,
+      campaign_id: campaignId,
+      agent_id: agentId,
+      selected_columns: selectedColumns,
+      record_ids: targetRecordIds,
+      assigned_at: new Date().toISOString()
+    };
+
+    if (db.isConfigured) {
+      await db.query(
+        `DELETE FROM v2_agent_assignments WHERE campaign_id = $1 AND agent_id = $2`,
+        [campaignId, agentId]
+      );
+      await db.query(
+        `INSERT INTO v2_agent_assignments (id, campaign_id, agent_id, selected_columns, record_ids)
+         VALUES ($1, $2, $3, $4::jsonb, $5::jsonb)`,
+        [
+          assignment.id,
+          campaignId,
+          agentId,
+          JSON.stringify(selectedColumns),
+          JSON.stringify(targetRecordIds)
+        ]
+      );
+      await db.query(
+        `UPDATE v2_campaign_records
+         SET assigned_agent_id = $1,
+             status = CASE WHEN status = 'PROCEEDED' THEN 'PROCEEDED' ELSE 'ASSIGNED' END
+         WHERE campaign_id = $2 AND id = ANY($3::varchar[])`,
+        [agentId, campaignId, targetRecordIds]
+      );
+    } else {
+      memoryStore.v2_agent_assignments = memoryStore.v2_agent_assignments.filter(
+        (a) => !(a.campaign_id === campaignId && a.agent_id === agentId)
+      );
+      memoryStore.v2_agent_assignments.unshift(assignment);
+      const idSet = new Set(targetRecordIds);
+      memoryStore.v2_campaign_records.forEach((r) => {
+        if (r.campaign_id === campaignId && idSet.has(r.id)) {
+          r.assigned_agent_id = agentId;
+          if (r.status !== "PROCEEDED") r.status = "ASSIGNED";
+        }
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Assigned ${targetRecordIds.length} records with ${selectedColumns.length} selected columns.`,
+      data: assignment
+    });
+  } catch (err) {
+    console.error("V2 assignCampaignRecords error:", err);
+    return res.status(500).json({ success: false, message: "Failed to assign records." });
+  }
+};
+
+// ── 5. V2 AGENTS (MINIMAL CREATE + COMPLETE PROFILE IN AGENT LIST) ─────────
+export const getV2Agents = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    let agents = [];
+    if (db.isConfigured) {
+      const result = await db.query(`SELECT * FROM v2_agents ORDER BY created_at DESC`);
+      agents = result.rows;
+    } else {
+      agents = memoryStore.v2_agents;
+    }
+    return res.status(200).json({ success: true, data: agents });
+  } catch (err) {
+    console.error("V2 getV2Agents error:", err);
+    return res.status(500).json({ success: false, message: "Failed to load agents." });
+  }
+};
+
+export const createV2Agent = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { name, email, mobile } = req.body;
+    if (!name?.trim() || !email?.trim() || !mobile?.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Agent Name, Email, and Mobile Number are required."
+      });
+    }
+
+    const agent = {
+      id: `v2agt_${uuidv4()}`,
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      mobile: mobile.trim(),
+      profile_completed: false,
+      channel: "CALL",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+
+    if (db.isConfigured) {
+      await db.query(
+        `INSERT INTO v2_agents (id, name, email, mobile, profile_completed, channel)
+         VALUES ($1, $2, $3, $4, FALSE, 'CALL')`,
+        [agent.id, agent.name, agent.email, agent.mobile]
+      );
+    }
+    memoryStore.v2_agents.unshift(agent);
+
+    return res.status(201).json({ success: true, message: "Agent created successfully.", data: agent });
+  } catch (err) {
+    console.error("V2 createV2Agent error:", err);
+    return res.status(500).json({ success: false, message: "Failed to create agent." });
+  }
+};
+
+export const completeV2Agent = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { agentId } = req.params;
+    const {
+      yucollectId,
+      agencyEmployeeId,
+      channel,
+      product,
+      bucket,
+      dra,
+      area,
+      basePincode,
+      residencePincode,
+      currentAddress,
+      permanentAddress,
+      experience,
+      aadharNumber,
+      panNumber,
+      bankAccount,
+      ifscCode
+    } = req.body;
+
+    if (db.isConfigured) {
+      const result = await db.query(
+        `UPDATE v2_agents SET
+          yucollect_id = $1,
+          agency_employee_id = $2,
+          channel = $3,
+          product = $4,
+          bucket = $5,
+          dra = $6,
+          area = $7,
+          base_pincode = $8,
+          residence_pincode = $9,
+          current_address = $10,
+          permanent_address = $11,
+          experience = $12,
+          aadhar_number = $13,
+          pan_number = $14,
+          bank_account = $15,
+          ifsc_code = $16,
+          profile_completed = TRUE,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = $17
+        RETURNING *`,
+        [
+          yucollectId || null,
+          agencyEmployeeId || null,
+          channel || "CALL",
+          product || null,
+          bucket || null,
+          dra || "No",
+          area || null,
+          basePincode || null,
+          residencePincode || null,
+          currentAddress || null,
+          permanentAddress || null,
+          experience || null,
+          aadharNumber || null,
+          panNumber || null,
+          bankAccount || null,
+          ifscCode || null,
+          agentId
+        ]
+      );
+      if (result.rows.length === 0) {
+        return res.status(404).json({ success: false, message: "Agent not found." });
+      }
+      return res.status(200).json({
+        success: true,
+        message: "Agent profile completed.",
+        data: result.rows[0]
+      });
+    }
+
+    const idx = memoryStore.v2_agents.findIndex((a) => a.id === agentId);
+    if (idx === -1) return res.status(404).json({ success: false, message: "Agent not found." });
+    memoryStore.v2_agents[idx] = {
+      ...memoryStore.v2_agents[idx],
+      yucollect_id: yucollectId,
+      agency_employee_id: agencyEmployeeId,
+      channel: channel || "CALL",
+      product,
+      bucket,
+      dra,
+      area,
+      base_pincode: basePincode,
+      residence_pincode: residencePincode,
+      current_address: currentAddress,
+      permanent_address: permanentAddress,
+      experience,
+      aadhar_number: aadharNumber,
+      pan_number: panNumber,
+      bank_account: bankAccount,
+      ifsc_code: ifscCode,
+      profile_completed: true,
+      updated_at: new Date().toISOString()
+    };
+    return res.status(200).json({
+      success: true,
+      message: "Agent profile completed.",
+      data: memoryStore.v2_agents[idx]
+    });
+  } catch (err) {
+    console.error("V2 completeV2Agent error:", err);
+    return res.status(500).json({ success: false, message: "Failed to complete agent profile." });
+  }
+};
+
+// ── 6. TELECALLER V2 ASSIGNMENTS (ONLY SELECTED COLUMNS) ───────────────────
+export const getTelecallerAssignments = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const userEmail = (req.user?.email || "").toLowerCase();
+    const userId = req.user?.id;
+
+    let agent = null;
+    let assignments = [];
+
+    if (db.isConfigured) {
+      const agRes = await db.query(
+        `SELECT * FROM v2_agents WHERE LOWER(email) = $1 OR id = $2 LIMIT 1`,
+        [userEmail, userId]
+      );
+      agent = agRes.rows[0] || null;
+      if (!agent) {
+        return res.status(200).json({ success: true, data: { agent: null, campaigns: [] } });
+      }
+
+      const asnRes = await db.query(
+        `SELECT a.*, cmp.name AS campaign_name, cmp.category AS campaign_type, cmp.file_name
+         FROM v2_agent_assignments a
+         JOIN v2_campaigns cmp ON cmp.id = a.campaign_id
+         WHERE a.agent_id = $1
+         ORDER BY a.assigned_at DESC`,
+        [agent.id]
+      );
+
+      for (const a of asnRes.rows) {
+        const selectedColumns = parseJsonField(a.selected_columns, []);
+        const recIds = parseJsonField(a.record_ids, []);
+        let records = [];
+        if (recIds.length > 0) {
+          const recRes = await db.query(
+            `SELECT * FROM v2_campaign_records
+             WHERE campaign_id = $1 AND id = ANY($2::varchar[])
+             ORDER BY row_index ASC`,
+            [a.campaign_id, recIds]
+          );
+          records = recRes.rows.map((r) => {
+            const fullRow = parseJsonField(r.row_data, {});
+            const projected = {};
+            selectedColumns.forEach((col) => {
+              projected[col] = fullRow[col] ?? "";
+            });
+            return {
+              id: r.id,
+              row_index: r.row_index,
+              status: r.status,
+              disposition: r.disposition,
+              proceeded_at: r.proceeded_at,
+              row_data: projected
+            };
+          });
+        }
+        assignments.push({
+          assignment_id: a.id,
+          campaign_id: a.campaign_id,
+          campaign_name: a.campaign_name,
+          campaign_type: a.campaign_type,
+          selected_columns: selectedColumns,
+          records
+        });
+      }
+    } else {
+      agent = memoryStore.v2_agents.find(
+        (a) => a.email.toLowerCase() === userEmail || a.id === userId
+      ) || null;
+      if (!agent) {
+        return res.status(200).json({ success: true, data: { agent: null, campaigns: [] } });
+      }
+      const asnList = memoryStore.v2_agent_assignments.filter((a) => a.agent_id === agent.id);
+      assignments = asnList.map((a) => {
+        const cmp = memoryStore.v2_campaigns.find((c) => c.id === a.campaign_id);
+        const recSet = new Set(a.record_ids || []);
+        const recs = memoryStore.v2_campaign_records
+          .filter((r) => r.campaign_id === a.campaign_id && recSet.has(r.id))
+          .map((r) => {
+            const projected = {};
+            (a.selected_columns || []).forEach((col) => {
+              projected[col] = r.row_data?.[col] ?? "";
+            });
+            return {
+              id: r.id,
+              row_index: r.row_index,
+              status: r.status,
+              disposition: r.disposition,
+              proceeded_at: r.proceeded_at,
+              row_data: projected
+            };
+          });
+        return {
+          assignment_id: a.id,
+          campaign_id: a.campaign_id,
+          campaign_name: cmp?.name || "Campaign",
+          campaign_type: cmp?.category || "CALL",
+          selected_columns: a.selected_columns || [],
+          records: recs
+        };
+      });
+    }
+
+    return res.status(200).json({ success: true, data: { agent, campaigns: assignments } });
+  } catch (err) {
+    console.error("V2 getTelecallerAssignments error:", err);
+    return res.status(500).json({ success: false, message: "Failed to fetch telecaller assignments." });
+  }
+};
+
+export const proceedTelecallerRecord = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { recordId } = req.params;
+    const { disposition } = req.body;
+
+    if (db.isConfigured) {
+      const result = await db.query(
+        `UPDATE v2_campaign_records
+         SET status = 'PROCEEDED', proceeded_at = CURRENT_TIMESTAMP, disposition = $1
+         WHERE id = $2
+         RETURNING *`,
+        [disposition || "Proceeded", recordId]
+      );
+      if (result.rows.length === 0) {
+        return res.status(404).json({ success: false, message: "Record not found." });
+      }
+      return res.status(200).json({ success: true, message: "Record marked as proceeded.", data: result.rows[0] });
+    }
+
+    const rec = memoryStore.v2_campaign_records.find((r) => r.id === recordId);
+    if (!rec) return res.status(404).json({ success: false, message: "Record not found." });
+    rec.status = "PROCEEDED";
+    rec.proceeded_at = new Date().toISOString();
+    rec.disposition = disposition || "Proceeded";
+    return res.status(200).json({ success: true, message: "Record marked as proceeded.", data: rec });
+  } catch (err) {
+    console.error("V2 proceedTelecallerRecord error:", err);
+    return res.status(500).json({ success: false, message: "Failed to proceed record." });
+  }
+};

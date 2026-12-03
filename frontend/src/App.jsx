@@ -4,6 +4,7 @@ import HomePage from "./components/HomePage";
 import Footer from "./components/Footer";
 import LoginModal from "./components/LoginModal";
 import AdminPortalShell from "./components/AdminPortalShell";
+import SupervisorV2Shell from "./components/supervisor_v2/SupervisorV2Shell";
 import EmployeePortalShell from "./components/EmployeePortalShell";
 import api from "./services/api";
 import "./App.css";
@@ -184,8 +185,19 @@ export default function App() {
 
   // If in portal mode and user is authenticated
   if (appMode === "portal" && loggedInUser) {
-    const isLeadershipOrSupervisor = ["SUPER_ADMIN", "ADMIN", "SUPERVISOR", "HR"].includes(loggedInUser.role);
-    return isLeadershipOrSupervisor ? (
+    if (loggedInUser.role === "SUPERVISOR" || loggedInUser.role === "SUPER_ADMIN") {
+      return (
+        <SupervisorV2Shell
+          user={loggedInUser}
+          onLogout={handleLogout}
+          onBackToHome={handleBackToHome}
+          theme={theme}
+          toggleTheme={toggleTheme}
+        />
+      );
+    }
+    const isAdmin = ["ADMIN", "HR"].includes(loggedInUser.role);
+    return isAdmin ? (
       <AdminPortalShell
         user={loggedInUser}
         onLogout={handleLogout}

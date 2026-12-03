@@ -7,6 +7,7 @@ import { initializeDatabase } from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import employeeRoutes from "./routes/employeeRoutes.js";
+import v2SupervisorRoutes from "./routes/v2SupervisorRoutes.js";
 import { createEnquiry } from "./controllers/adminController.js";
 import { logger } from "./utils/logger.js";
 
@@ -64,6 +65,7 @@ app.use((req, res, next) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/employee", employeeRoutes);
+app.use("/api/v2", v2SupervisorRoutes);
 app.post("/api/enquiries", createEnquiry);
 
 // Health & Readiness Probes

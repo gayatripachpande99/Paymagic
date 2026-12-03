@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import TelecallerV2Assignments from "./supervisor_v2/TelecallerV2Assignments";
 import {
   Layers,
   PhoneCall,
@@ -847,6 +848,9 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
           ═══════════════════════════════════════════════════════ */}
           {activeTab === "queue" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              {/* Supervisor V2 Assigned Campaign Records (Selected Columns Only) */}
+              <TelecallerV2Assignments />
+
               {/* Queue Filter Toolbar */}
               <div style={{
                 padding: "12px 16px",

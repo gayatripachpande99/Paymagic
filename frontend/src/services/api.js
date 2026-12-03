@@ -84,8 +84,9 @@ const refreshAccessToken = async () => {
 export const apiRequest = async (endpoint, options = {}) => {
   const token = localStorage.getItem("paymagic_token");
 
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const headers = {
-    "Content-Type": "application/json",
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
     ...(options.headers || {})
   };
 
@@ -155,6 +156,7 @@ export const apiRequest = async (endpoint, options = {}) => {
 export const api = {
   get: (endpoint) => apiRequest(endpoint, { method: "GET" }),
   post: (endpoint, body) => apiRequest(endpoint, { method: "POST", body: JSON.stringify(body) }),
+  postForm: (endpoint, formData) => apiRequest(endpoint, { method: "POST", body: formData }),
   put: (endpoint, body) => apiRequest(endpoint, { method: "PUT", body: JSON.stringify(body) }),
   patch: (endpoint, body) => apiRequest(endpoint, { method: "PATCH", body: JSON.stringify(body) }),
   delete: (endpoint) => apiRequest(endpoint, { method: "DELETE" })

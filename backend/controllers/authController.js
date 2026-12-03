@@ -20,7 +20,7 @@ export const login = async (req, res) => {
     const cleanId = identifier.toLowerCase();
 
     // Locate user by email, employee_id, or name
-    const user = memoryStore.users.find(
+    let user = memoryStore.users.find(
       (u) =>
         (u.email && u.email.toLowerCase() === cleanId) ||
         (u.employee_id && u.employee_id.toLowerCase() === cleanId) ||
@@ -28,6 +28,33 @@ export const login = async (req, res) => {
         (u.name && u.name.toLowerCase() === cleanId) ||
         (u.full_name && u.full_name.toLowerCase() === cleanId)
     );
+
+    // Also support V2 Agents created via Supervisor V2 Panel
+    if (!user) {
+      let v2Agent = (memoryStore.v2_agents || []).find(
+        (a) => (a.email && a.email.toLowerCase() === cleanId) || (a.mobile && a.mobile === identifier)
+      );
+      if (!v2Agent && db.isConfigured) {
+        const agRes = await db.query(
+          `SELECT * FROM v2_agents WHERE LOWER(email) = $1 OR mobile = $2 LIMIT 1`,
+          [cleanId, identifier]
+        );
+        v2Agent = agRes.rows[0] || null;
+      }
+      if (v2Agent) {
+        user = {
+          id: v2Agent.id,
+          employee_id: v2Agent.agency_employee_id || v2Agent.id,
+          email: v2Agent.email,
+          full_name: v2Agent.name,
+          role: v2Agent.channel === "FIELD" ? "FIELD_AGENT" : "CALLER",
+          department: "Operations",
+          designation: v2Agent.channel === "FIELD" ? "Field Agent" : "Telecaller",
+          phone: v2Agent.mobile,
+          is_active: true
+        };
+      }
+    }
 
     if (!user || user.is_active === false) {
       return res.status(401).json({
