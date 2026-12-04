@@ -32,53 +32,46 @@ export function CreateAgentModal({ onClose, onSubmit, loading }) {
   return (
     <div className="sv2-modal-overlay" onClick={onClose}>
       <div className="sv2-modal max-w-md space-y-4" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="sv2-modal-header">
           <div>
-            <h3 className="text-lg font-bold text-foreground">Create Agent</h3>
-            <p className="text-xs text-muted-foreground">Quick onboard with basic details. Complete full profile later in Agent List.</p>
+            <h3 className="sv2-modal-title">Create Agent</h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground"><X className="w-4 h-4" /></button>
+          <button type="button" onClick={onClose} className="sv2-modal-close"><X className="w-4 h-4" /></button>
         </div>
 
         {error && <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs">{error}</div>}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">Agent Name *</label>
+        <form onSubmit={handleSubmit} className="sv2-form">
+          <div className="sv2-form-group">
+            <label className="sv2-form-label">Agent Name *</label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Rahul Sharma"
-              className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm text-foreground outline-none focus:border-blue-500"
               required
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">Email *</label>
+          <div className="sv2-form-group">
+            <label className="sv2-form-label">Email *</label>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. rahul@paymagic.in"
-              className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm text-foreground outline-none focus:border-blue-500"
               required
             />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">Mobile Number *</label>
+          <div className="sv2-form-group">
+            <label className="sv2-form-label">Mobile Number *</label>
             <input
               type="text"
               value={mobile}
               onChange={(e) => setMobile(e.target.value)}
-              placeholder="e.g. 9876543210"
-              className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm text-foreground outline-none focus:border-blue-500"
               required
             />
           </div>
-          <div className="flex justify-end gap-2 pt-3 border-t border-border">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-muted text-foreground text-xs font-bold">Cancel</button>
-            <button type="submit" disabled={loading} className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+          <div className="sv2-modal-footer">
+            <button type="button" onClick={onClose} className="sv2-btn sv2-btn-outline">Cancel</button>
+            <button type="submit" disabled={loading} className="sv2-btn sv2-btn-primary">
               {loading ? "Saving..." : "Create Agent"}
             </button>
           </div>
@@ -143,7 +136,6 @@ export function CompleteAgentModal({ agent, onClose, onSubmit, loading }) {
                 type="text"
                 value={form[f.key]}
                 onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                placeholder={f.placeholder}
                 className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs text-foreground outline-none focus:border-blue-500"
               />
             </div>
@@ -198,31 +190,25 @@ export function CompleteAgentModal({ agent, onClose, onSubmit, loading }) {
   );
 }
 
-export function SimpleNameModal({ title, subtitle, placeholder, buttonLabel, onClose, onSubmit, loading }) {
+export function SimpleNameModal({ title, buttonLabel, onClose, onSubmit, loading }) {
   const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
   return (
     <div className="sv2-modal-overlay" onClick={onClose}>
-      <div className="sv2-modal max-w-md space-y-4" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-border pb-3">
+      <div className="sv2-modal max-w-md" onClick={(e) => e.stopPropagation()}>
+        <div className="sv2-modal-header">
           <div>
-            <h3 className="text-lg font-bold text-foreground">{title}</h3>
-            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+            <h3 className="sv2-modal-title">{title}</h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground"><X className="w-4 h-4" /></button>
+          <button type="button" onClick={onClose} className="sv2-modal-close"><X className="w-4 h-4" /></button>
         </div>
-        <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSubmit({ name: name.trim(), description: description.trim() }); }} className="space-y-3">
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">Name *</label>
-            <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm text-foreground outline-none focus:border-blue-500" />
+        <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSubmit({ name: name.trim() }); }} className="sv2-form">
+          <div className="sv2-form-group">
+            <label className="sv2-form-label">Name *</label>
+            <input type="text" required value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">Description (Optional)</label>
-            <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional notes..." className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm text-foreground outline-none focus:border-blue-500" />
-          </div>
-          <div className="flex justify-end gap-2 pt-3 border-t border-border">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-muted text-foreground text-xs font-bold">Cancel</button>
-            <button type="submit" disabled={loading || !name.trim()} className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+          <div className="sv2-modal-footer">
+            <button type="button" onClick={onClose} className="sv2-btn sv2-btn-outline">Cancel</button>
+            <button type="submit" disabled={loading || !name.trim()} className="sv2-btn sv2-btn-primary">
               {loading ? "Saving..." : buttonLabel}
             </button>
           </div>
@@ -297,25 +283,24 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
 
   return (
     <div className="sv2-modal-overlay" onClick={onClose}>
-      <div className="sv2-modal max-w-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-border pb-3">
+      <div className="sv2-modal max-w-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sv2-modal-header">
           <div>
-            <h3 className="text-lg font-bold text-foreground">Create Campaign — {client?.name}</h3>
-            <p className="text-xs text-muted-foreground">Configure dialer settings & upload immutable campaign data file.</p>
+            <h3 className="sv2-modal-title">Create Campaign — {client?.name}</h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground"><X className="w-4 h-4" /></button>
+          <button type="button" onClick={onClose} className="sv2-modal-close"><X className="w-4 h-4" /></button>
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2">
+          <div className="sv2-error-box">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+        <form onSubmit={handleSubmit} className="sv2-form">
+          <div className="sv2-form-group">
+            <label className="sv2-form-label">
               Campaign Name <span className="text-red-500">*</span>
             </label>
             <input
@@ -323,20 +308,17 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="e.g. Bajaj Writeoff Nov Dialer"
-              className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs text-foreground outline-none focus:border-blue-500"
             />
           </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+          <div className="sv2-form-group">
+            <label className="sv2-form-label">
               Campaign Type <span className="text-red-500">*</span>
             </label>
             <select
               required
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
-              className="w-full px-3 py-2.5 rounded-xl bg-background border border-border text-xs text-foreground outline-none focus:border-blue-500"
             >
               <option value="">Select an option</option>
               <option value="PREDICTIVE">Predictive</option>
@@ -345,11 +327,11 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
             </select>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+          <div className="sv2-form-group">
+            <label className="sv2-form-label">
               Working Days <span className="text-red-500">*</span>
             </label>
-            <div className="flex flex-wrap gap-2">
+            <div className="sv2-days-row">
               {["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((day) => {
                 const isSelected = form.workingDays.includes(day);
                 return (
@@ -360,9 +342,7 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
                       const next = isSelected ? form.workingDays.filter((d) => d !== day) : [...form.workingDays, day];
                       setForm({ ...form, workingDays: next });
                     }}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-bold border transition ${
-                      isSelected ? "bg-blue-600 border-blue-500 text-white" : "bg-background border-border text-muted-foreground"
-                    }`}
+                    className={`sv2-day-btn ${isSelected ? "sv2-day-btn-active" : ""}`}
                   >
                     {day}
                   </button>
@@ -373,39 +353,39 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
 
           {form.category === "PREDICTIVE" && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold uppercase text-muted-foreground mb-1">Ring Time (Seconds) *</label>
-                <input type="number" min="1" required value={form.ringTimeSeconds} onChange={(e) => setForm({ ...form, ringTimeSeconds: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs text-foreground" />
+              <div className="sv2-form-group">
+                <label className="sv2-form-label">Ring Time (Seconds) *</label>
+                <input type="number" min="1" required value={form.ringTimeSeconds} onChange={(e) => setForm({ ...form, ringTimeSeconds: e.target.value })} />
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold uppercase text-muted-foreground mb-1">Set Ratio</label>
-                <select value={form.ratio} onChange={(e) => setForm({ ...form, ratio: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs text-foreground">
+              <div className="sv2-form-group">
+                <label className="sv2-form-label">Set Ratio</label>
+                <select value={form.ratio} onChange={(e) => setForm({ ...form, ratio: e.target.value })}>
                   <option value="">Select an option</option>
                   <option value="1">1</option>
                   <option value="2">2</option>
                   <option value="3">3</option>
                 </select>
               </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold uppercase text-muted-foreground mb-1">Auto Dispose Wrapup Time (Second) *</label>
-                <input type="number" min="0" required value={form.autoDisposeWrapupTime} onChange={(e) => setForm({ ...form, autoDisposeWrapupTime: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs text-foreground" />
+              <div className="sm:col-span-2 sv2-form-group">
+                <label className="sv2-form-label">Auto Dispose Wrapup Time (Second) *</label>
+                <input type="number" min="0" required value={form.autoDisposeWrapupTime} onChange={(e) => setForm({ ...form, autoDisposeWrapupTime: e.target.value })} />
               </div>
             </div>
           )}
 
           {form.category === "MANUAL" && (
-            <div>
-              <label className="block text-[11px] font-semibold uppercase text-muted-foreground mb-1">Auto Dispose Wrapup Time (Second) *</label>
-              <input type="number" min="0" required value={form.autoDisposeWrapupTime} onChange={(e) => setForm({ ...form, autoDisposeWrapupTime: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs text-foreground" />
+            <div className="sv2-form-group">
+              <label className="sv2-form-label">Auto Dispose Wrapup Time (Second) *</label>
+              <input type="number" min="0" required value={form.autoDisposeWrapupTime} onChange={(e) => setForm({ ...form, autoDisposeWrapupTime: e.target.value })} />
             </div>
           )}
 
           {(form.category === "PREDICTIVE" || form.category === "INBOUND") && (
-            <div className="p-3 rounded-xl bg-background border border-border space-y-2.5">
-              <label className="block text-[11px] font-semibold uppercase text-muted-foreground">
+            <div className="sv2-caller-box">
+              <label className="sv2-form-label">
                 Choose Caller IDs ({client?.name}) *
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div className="sv2-days-row">
                 {availableCallerIds.map((num) => {
                   const checked = form.callerIds.includes(num);
                   return (
@@ -416,9 +396,7 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
                         const next = checked ? form.callerIds.filter((n) => n !== num) : [...form.callerIds, num];
                         setForm({ ...form, callerIds: next });
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold border ${
-                        checked ? "bg-emerald-500/15 border-emerald-400 text-emerald-400" : "bg-card border-border text-muted-foreground"
-                      }`}
+                      className={`sv2-caller-pill ${checked ? "sv2-caller-pill-active" : ""}`}
                     >
                       {num}
                     </button>
@@ -430,10 +408,8 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
                   type="text"
                   value={newCallerId}
                   onChange={(e) => setNewCallerId(e.target.value)}
-                  placeholder="Add new caller ID number..."
-                  className="flex-1 px-3 py-1.5 rounded-lg bg-card border border-border text-xs text-foreground"
                 />
-                <button type="button" onClick={handleAddNumber} className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">
+                <button type="button" onClick={handleAddNumber} className="sv2-btn sv2-btn-primary shrink-0">
                   + Assign Number
                 </button>
               </div>
@@ -442,7 +418,7 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
 
           {form.category === "PREDICTIVE" && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-background border border-border">
+              <div className="sv2-toggle-card">
                 <span className="text-xs font-semibold text-foreground">Enable Autochurn</span>
                 <button
                   type="button"
@@ -453,7 +429,7 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
                   {form.enableAutochurn ? "ON" : "OFF"}
                 </button>
               </div>
-              <div className="flex items-center justify-between p-3 rounded-xl bg-background border border-border">
+              <div className="sv2-toggle-card">
                 <span className="text-xs font-semibold text-foreground">Enable Intensity</span>
                 <button
                   type="button"
@@ -468,13 +444,13 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
           )}
 
           {/* NEW FIELD: Upload Immutable File */}
-          <div className="p-4 rounded-xl bg-blue-500/5 border border-blue-500/30 space-y-2">
-            <div className="flex items-center justify-between">
+          <div className="sv2-upload-box">
+            <div className="sv2-upload-header">
               <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <Upload className="w-4 h-4 text-blue-400" />
                 <span>Upload Campaign File (.xlsx, .xls, .csv) *</span>
               </label>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 flex items-center gap-1">
+              <span className="sv2-lock-pill">
                 <Lock className="w-3 h-3" /> Immutable After Upload
               </span>
             </div>
@@ -482,16 +458,16 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
               type="file"
               accept=".xlsx,.xls,.csv"
               onChange={(e) => setFile(e.target.files?.[0] || null)}
-              className="block w-full text-xs text-muted-foreground file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer"
+              className="sv2-file-input"
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground m-0">
               Once created, no one can modify or replace the uploaded file content or its records.
             </p>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-border">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-muted text-foreground text-xs font-bold">Cancel</button>
-            <button type="submit" disabled={loading} className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+          <div className="sv2-modal-footer">
+            <button type="button" onClick={onClose} className="sv2-btn sv2-btn-outline">Cancel</button>
+            <button type="submit" disabled={loading} className="sv2-btn sv2-btn-primary">
               {loading ? "Uploading & Locking..." : "Create Campaign"}
             </button>
           </div>

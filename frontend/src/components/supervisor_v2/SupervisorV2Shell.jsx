@@ -416,9 +416,6 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               {historyWorks.length}
             </span>
           </div>
-          <p className="text-[11px] text-muted-foreground leading-relaxed">
-            Completed works where all assigned records have been proceeded.
-          </p>
 
           {historyWorks.length === 0 ? (
             <div className="p-4 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
@@ -453,9 +450,6 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               <div className="sv2-page-header">
                 <div>
                   <h1 className="sv2-page-title">Works &amp; Monthly Batches</h1>
-                  <p className="sv2-page-subtitle">
-                    Select a work box to manage its clients, campaigns, and telecaller assignments.
-                  </p>
                 </div>
                 <button
                   onClick={() => setShowAddWork(true)}
@@ -516,15 +510,15 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
           {/* VIEW 2: WORK CLIENTS */}
           {view === "work_clients" && selectedWork && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <button onClick={() => goToWorks(false)} className="p-2 rounded-xl border border-border hover:bg-muted">
+            <div>
+              <div className="sv2-page-header">
+                <div className="sv2-header-left">
+                  <button onClick={() => goToWorks(false)} className="sv2-back-btn">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
-                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Work</p>
-                    <h1 className="text-xl font-bold text-foreground">{selectedWork.name} — Clients</h1>
+                    <p className="sv2-breadcrumb">Work</p>
+                    <h1 className="sv2-page-title">{selectedWork.name} — Clients</h1>
                   </div>
                 </div>
                 <button
@@ -537,21 +531,24 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {clients.length === 0 ? (
-                <div className="sv2-empty-state space-y-2">
-                  <Building2 className="w-10 h-10 text-muted-foreground mx-auto opacity-60" />
-                  <h3 className="text-sm font-bold text-foreground">No Clients in {selectedWork.name}</h3>
-                  <p className="text-xs text-muted-foreground">Add a client (e.g., BAJAJ FINSERVE, HDFC) to create campaigns.</p>
+                <div className="sv2-empty-state">
+                  <div className="sv2-empty-icon">
+                    <Building2 className="w-7 h-7" />
+                  </div>
+                  <h3 className="sv2-empty-title">No Clients in {selectedWork.name}</h3>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="sv2-clients-grid">
                   {clients.map((cli) => (
-                    <div key={cli.id} className="sv2-card p-5 flex flex-col justify-between gap-4">
-                      <div className="flex items-start justify-between">
+                    <div key={cli.id} className="sv2-card sv2-card-interactive sv2-client-card">
+                      <div className="sv2-client-card-top">
                         <div>
-                          <h3 className="text-base font-bold text-foreground">{cli.name}</h3>
-                          <p className="text-xs text-muted-foreground mt-1">{cli.campaign_count || 0} Campaigns</p>
+                          <h3 className="text-base font-bold text-foreground m-0">{cli.name}</h3>
+                          <p className="text-xs text-muted-foreground mt-1 mb-0">{cli.campaign_count || 0} Campaigns</p>
                         </div>
-                        <Building2 className="w-5 h-5 text-blue-400" />
+                        <div className="sv2-work-icon">
+                          <Building2 className="w-5 h-5" />
+                        </div>
                       </div>
                       <button
                         onClick={() => openClient(cli)}
@@ -568,17 +565,17 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
           {/* VIEW 3: CLIENT CAMPAIGNS */}
           {view === "client_campaigns" && selectedClient && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <button onClick={() => openWork(selectedWork)} className="p-2 rounded-xl border border-border hover:bg-muted">
+            <div>
+              <div className="sv2-page-header">
+                <div className="sv2-header-left">
+                  <button onClick={() => openWork(selectedWork)} className="sv2-back-btn">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
-                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+                    <p className="sv2-breadcrumb">
                       {selectedWork?.name} / {selectedClient.name}
                     </p>
-                    <h1 className="text-xl font-bold text-foreground">Client Campaigns</h1>
+                    <h1 className="sv2-page-title">Client Campaigns</h1>
                   </div>
                 </div>
                 <button
@@ -591,18 +588,19 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {campaigns.length === 0 ? (
-                <div className="sv2-empty-state space-y-2">
-                  <Megaphone className="w-10 h-10 text-muted-foreground mx-auto opacity-60" />
-                  <h3 className="text-sm font-bold text-foreground">No Campaigns Created Yet</h3>
-                  <p className="text-xs text-muted-foreground">Click "Create Campaign" to configure dialer settings and upload an immutable data file.</p>
+                <div className="sv2-empty-state">
+                  <div className="sv2-empty-icon">
+                    <Megaphone className="w-7 h-7" />
+                  </div>
+                  <h3 className="sv2-empty-title">No Campaigns Created Yet</h3>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="sv2-campaigns-grid">
                   {campaigns.map((cmp) => (
-                    <div key={cmp.id} className="sv2-card p-5 space-y-3">
+                    <div key={cmp.id} className="sv2-card sv2-campaign-card">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <h3 className="text-base font-bold text-foreground">{cmp.name}</h3>
+                          <h3 className="text-base font-bold text-foreground m-0">{cmp.name}</h3>
                           <span className="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/15 text-blue-400">
                             {cmp.category}
                           </span>
@@ -613,15 +611,15 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       </div>
 
                       <div className="text-xs text-muted-foreground space-y-1">
-                        <p><strong>File:</strong> {cmp.file_name} ({cmp.total_records} records)</p>
-                        <p><strong>Progress:</strong> {cmp.proceeded_records || 0} proceeded • {cmp.assigned_records || 0} assigned</p>
+                        <p className="m-0"><strong>File:</strong> {cmp.file_name} ({cmp.total_records} records)</p>
+                        <p className="m-0"><strong>Progress:</strong> {cmp.proceeded_records || 0} proceeded • {cmp.assigned_records || 0} assigned</p>
                       </div>
 
                       <button
                         onClick={() => openCampaign(cmp)}
                         className="sv2-btn sv2-btn-success w-full"
                       >
-                        Select Agents & Assign Records
+                        Select Agents &amp; Assign Records
                       </button>
                     </div>
                   ))}
@@ -803,7 +801,6 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                   </button>
                   <div>
                     <h1 className="text-xl font-bold text-foreground">Agent List</h1>
-                    <p className="text-xs text-muted-foreground">Complete remaining onboarding details for created agents.</p>
                   </div>
                 </div>
                 <button
@@ -885,8 +882,6 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
       {showAddWork && (
         <SimpleNameModal
           title="Add New Work"
-          subtitle="Create a monthly or batch work folder (e.g., November 2026)."
-          placeholder="e.g. November 2026"
           buttonLabel="Add Work"
           onClose={() => setShowAddWork(false)}
           onSubmit={handleCreateWork}
@@ -896,8 +891,6 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
       {showAddClient && (
         <SimpleNameModal
           title={`Add Client to ${selectedWork?.name || "Work"}`}
-          subtitle="Add an institutional client (e.g., BAJAJ FINSERVE, HDFC)."
-          placeholder="e.g. BAJAJ FINSERVE"
           buttonLabel="Add Client"
           onClose={() => setShowAddClient(false)}
           onSubmit={handleCreateClient}
