@@ -148,7 +148,7 @@ export default function HomePage({ openLogin }) {
 
           <h1>
             Engineering the<br />
-            <span className="gradient-text">Future of Finance &amp; Debt Recovery</span>
+            <span className="gradient-text">Future of Finance &amp; Debit management</span>
           </h1>
 
           <p

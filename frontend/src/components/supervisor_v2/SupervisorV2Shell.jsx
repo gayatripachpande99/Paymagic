@@ -449,15 +449,17 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
         <main className="sv2-main space-y-6">
           {/* VIEW 1: WORKS DASHBOARD */}
           {view === "works" && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="sv2-page-header">
                 <div>
-                  <h1 className="text-xl font-bold text-foreground">Works & Monthly Batches</h1>
-                  <p className="text-xs text-muted-foreground">Select a work box to manage its clients, campaigns, and telecaller assignments.</p>
+                  <h1 className="sv2-page-title">Works &amp; Monthly Batches</h1>
+                  <p className="sv2-page-subtitle">
+                    Select a work box to manage its clients, campaigns, and telecaller assignments.
+                  </p>
                 </div>
                 <button
                   onClick={() => setShowAddWork(true)}
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  className="sv2-btn sv2-btn-primary"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add New Work</span>
@@ -465,38 +467,42 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {works.length === 0 ? (
-                <div className="sv2-empty-state space-y-3">
-                  <FolderKanban className="w-10 h-10 text-muted-foreground mx-auto opacity-60" />
-                  <h3 className="text-sm font-bold text-foreground">No Works Added Yet</h3>
-                  <p className="text-xs text-muted-foreground">Click "Add New Work" (e.g., November 2026, December 2026) to get started.</p>
+                <div className="sv2-empty-state">
+                  <div className="sv2-empty-icon">
+                    <FolderKanban className="w-7 h-7" />
+                  </div>
+                  <h3 className="sv2-empty-title">No Works Added Yet</h3>
+                  <p className="sv2-empty-desc">
+                    Click &quot;Add New Work&quot; (e.g., November 2026, December 2026) to get started.
+                  </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="sv2-works-grid">
                   {works.map((w) => (
                     <div
                       key={w.id}
                       onClick={() => openWork(w)}
-                      className="sv2-card sv2-card-interactive p-5 space-y-3"
+                      className="sv2-card sv2-card-interactive sv2-work-card"
                     >
-                      <div className="flex items-center justify-between">
-                        <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-400">
+                      <div className="sv2-work-card-top">
+                        <div className="sv2-work-icon">
                           <FolderKanban className="w-5 h-5" />
                         </div>
                         {w.is_history_eligible ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">
                             All Proceeded
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400">
                             Active
                           </span>
                         )}
                       </div>
                       <div>
-                        <h3 className="text-base font-bold text-foreground">{w.name}</h3>
-                        {w.description && <p className="text-xs text-muted-foreground mt-0.5">{w.description}</p>}
+                        <h3 className="text-base font-bold text-foreground m-0">{w.name}</h3>
+                        {w.description && <p className="text-xs text-muted-foreground mt-1 mb-0">{w.description}</p>}
                       </div>
-                      <div className="pt-2 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
+                      <div className="sv2-work-meta">
                         <span>{w.client_count || 0} Clients</span>
                         <span>{w.campaign_count || 0} Campaigns</span>
                         <span>{w.proceeded_records || 0}/{w.total_records || 0} Done</span>
