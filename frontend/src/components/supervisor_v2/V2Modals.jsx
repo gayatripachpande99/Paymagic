@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { X, Lock, Upload, CheckCircle2, AlertCircle } from "lucide-react";
+import "./SupervisorV2.css";
 
 const PRODUCT_OPTIONS = [
   "Agri Loan", "Auto Loan", "Business Loan", "CASA", "Commercial Business",
@@ -29,8 +30,8 @@ export function CreateAgentModal({ onClose, onSubmit, loading }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
+    <div className="sv2-modal-overlay" onClick={onClose}>
+      <div className="sv2-modal max-w-md space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div>
             <h3 className="text-lg font-bold text-foreground">Create Agent</h3>
@@ -113,8 +114,8 @@ export function CompleteAgentModal({ agent, onClose, onSubmit, loading }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
+    <div className="sv2-modal-overlay" onClick={onClose}>
+      <div className="sv2-modal max-w-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div>
             <h3 className="text-lg font-bold text-foreground">Complete Agent Profile — {agent.name}</h3>
@@ -201,8 +202,8 @@ export function SimpleNameModal({ title, subtitle, placeholder, buttonLabel, onC
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="w-full max-w-md rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
+    <div className="sv2-modal-overlay" onClick={onClose}>
+      <div className="sv2-modal max-w-md space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div>
             <h3 className="text-lg font-bold text-foreground">{title}</h3>
@@ -295,8 +296,8 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
+    <div className="sv2-modal-overlay" onClick={onClose}>
+      <div className="sv2-modal max-w-2xl space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div>
             <h3 className="text-lg font-bold text-foreground">Create Campaign — {client?.name}</h3>

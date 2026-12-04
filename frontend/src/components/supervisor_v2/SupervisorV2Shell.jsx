@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import api from "../../services/api";
 import ThemeToggle from "../ThemeToggle";
+import "./SupervisorV2.css";
 import {
   UserPlus,
   Users,
@@ -77,47 +78,72 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     }
   }, []);
 
-  useEffect(() => {
-    loadWorks();
-    loadAgents();
-  }, [loadWorks, loadAgents]);
+  const pushRoute = useCallback((url, title, skipPush = false) => {
+    if (typeof window !== "undefined") {
+      if (!skipPush && window.location.pathname !== url) {
+        window.history.pushState(null, "", url);
+      }
+      if (title) document.title = title;
+    }
+  }, []);
 
-  const openWork = async (work) => {
+  const goToWorks = useCallback((skipPush = false) => {
+    setView("works");
+    pushRoute("/supervisor/works", "PayMagic | Supervisor Works", skipPush);
+  }, [pushRoute]);
+
+  const goToAgentList = useCallback(async (skipPush = false) => {
+    await loadAgents();
+    setView("agent_list");
+    pushRoute("/supervisor/agents", "PayMagic | Agent List", skipPush);
+  }, [loadAgents, pushRoute]);
+
+  const openWork = useCallback(async (workOrId, skipPush = false) => {
+    const workId = typeof workOrId === "string" ? workOrId : workOrId.id;
     try {
       setLoading(true);
-      const res = await api.get(`/v2/supervisor/works/${work.id}/clients`);
-      setSelectedWork(res?.data?.work || work);
+      const res = await api.get(`/v2/supervisor/works/${workId}/clients`);
+      const w = res?.data?.work || (typeof workOrId === "object" ? workOrId : { id: workId, name: "Work" });
+      setSelectedWork(w);
       setClients(res?.data?.clients || []);
       setView("work_clients");
+      pushRoute(`/supervisor/works/${workId}/clients`, `PayMagic | ${w.name} — Clients`, skipPush);
     } catch (err) {
       notify(err.message || "Failed to open work", "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [pushRoute]);
 
-  const openClient = async (client) => {
+  const openClient = useCallback(async (clientOrId, workIdOverride = null, skipPush = false) => {
+    const clientId = typeof clientOrId === "string" ? clientOrId : clientOrId.id;
     try {
       setLoading(true);
-      const res = await api.get(`/v2/supervisor/clients/${client.id}/campaigns`);
-      setSelectedClient(res?.data?.client || client);
+      const res = await api.get(`/v2/supervisor/clients/${clientId}/campaigns`);
+      const cli = res?.data?.client || (typeof clientOrId === "object" ? clientOrId : { id: clientId, name: "Client" });
+      const w = res?.data?.work || selectedWork;
+      if (w) setSelectedWork(w);
+      setSelectedClient(cli);
       setCampaigns(res?.data?.campaigns || []);
       setView("client_campaigns");
+      const wId = workIdOverride || w?.id || cli.work_id;
+      pushRoute(`/supervisor/works/${wId}/clients/${clientId}/campaigns`, `PayMagic | ${cli.name} — Campaigns`, skipPush);
     } catch (err) {
       notify(err.message || "Failed to open client campaigns", "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [pushRoute, selectedWork]);
 
-  const openCampaign = async (campaign) => {
+  const openCampaign = useCallback(async (campaignOrId, workIdOverride = null, clientIdOverride = null, skipPush = false) => {
+    const campaignId = typeof campaignOrId === "string" ? campaignOrId : campaignOrId.id;
     try {
       setLoading(true);
       const [cmpRes] = await Promise.all([
-        api.get(`/v2/supervisor/campaigns/${campaign.id}`),
+        api.get(`/v2/supervisor/campaigns/${campaignId}`),
         loadAgents()
       ]);
-      const cmp = cmpRes?.data?.campaign || campaign;
+      const cmp = cmpRes?.data?.campaign || (typeof campaignOrId === "object" ? campaignOrId : { id: campaignId, name: "Campaign" });
       const recs = cmpRes?.data?.records || [];
       setSelectedCampaign(cmp);
       setCampaignRecords(recs);
@@ -126,12 +152,53 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
       setSelectedColumns(cmp.file_columns || []);
       setSelectedRecordIds([]);
       setView("campaign_assign");
+      const wId = workIdOverride || selectedWork?.id || cmp.work_id;
+      const cId = clientIdOverride || selectedClient?.id || cmp.client_id;
+      pushRoute(`/supervisor/works/${wId}/clients/${cId}/campaigns/${campaignId}`, `PayMagic | ${cmp.name} — Assign Records`, skipPush);
     } catch (err) {
       notify(err.message || "Failed to load campaign records", "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [loadAgents, pushRoute, selectedClient, selectedWork]);
+
+  // Sync URL on initial load & browser Back/Forward
+  const syncFromUrl = useCallback(async () => {
+    if (typeof window === "undefined") return;
+    const p = window.location.pathname;
+    const cmpMatch = p.match(/^\/supervisor\/works\/([^/]+)\/clients\/([^/]+)\/campaigns\/([^/]+)\/?$/);
+    if (cmpMatch) {
+      const [, wId, cId, cmpId] = cmpMatch;
+      await openCampaign(cmpId, wId, cId, true);
+      return;
+    }
+    const cliMatch = p.match(/^\/supervisor\/works\/([^/]+)\/clients\/([^/]+)\/campaigns\/?$/);
+    if (cliMatch) {
+      const [, wId, cId] = cliMatch;
+      await openClient(cId, wId, true);
+      return;
+    }
+    const workMatch = p.match(/^\/supervisor\/works\/([^/]+)\/clients\/?$/);
+    if (workMatch) {
+      await openWork(workMatch[1], true);
+      return;
+    }
+    if (p.startsWith("/supervisor/agents")) {
+      await goToAgentList(true);
+      return;
+    }
+    goToWorks(p === "/supervisor/works");
+  }, [goToAgentList, goToWorks, openCampaign, openClient, openWork]);
+
+  useEffect(() => {
+    loadWorks();
+    loadAgents();
+    syncFromUrl();
+    const onPop = () => syncFromUrl();
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSelectAgentForCampaign = (agentId) => {
     setSelectedAgentId(agentId);
@@ -279,22 +346,22 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
+    <div className={`sv2-root theme-${theme}`} data-theme={theme}>
       {/* ── TOP NAVBAR ── */}
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur px-5 py-3 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 cursor-pointer" onClick={() => setView("works")}>
+      <header className="sv2-navbar">
+        <div className="sv2-brand" onClick={() => goToWorks(false)}>
           <img src="/Logo_Name_PayMagic.png" alt="PayMagic" className="h-7 object-contain" />
-          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-600/15 text-blue-400 border border-blue-500/30">
+          <span className="sv2-brand-badge">
             Supervisor Panel
           </span>
         </div>
 
         {/* Right Side: Create Agent & Agent List buttons */}
-        <div className="flex items-center gap-2.5">
+        <div className="sv2-nav-actions">
           <button
             type="button"
             onClick={() => setShowCreateAgent(true)}
-            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
+            className="sv2-btn sv2-btn-primary"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Create Agent</span>
@@ -302,11 +369,9 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
           <button
             type="button"
-            onClick={() => { loadAgents(); setView("agent_list"); }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer ${
-              view === "agent_list"
-                ? "bg-emerald-600 text-white border-emerald-500"
-                : "bg-background hover:bg-muted text-foreground border-border"
+            onClick={() => goToAgentList(false)}
+            className={`sv2-btn ${
+              view === "agent_list" ? "sv2-btn-success" : "sv2-btn-outline"
             }`}
           >
             <Users className="w-3.5 h-3.5" />
@@ -316,12 +381,12 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
 
           {onBackToHome && (
-            <button onClick={onBackToHome} title="Website" className="p-2 rounded-xl border border-border hover:bg-muted text-muted-foreground">
+            <button onClick={onBackToHome} title="Website" className="sv2-btn sv2-btn-outline !px-2.5">
               <Home className="w-4 h-4" />
             </button>
           )}
           {onLogout && (
-            <button onClick={onLogout} title="Logout" className="px-3 py-2 rounded-xl border border-red-500/30 text-red-400 hover:bg-red-500/10 text-xs font-bold flex items-center gap-1">
+            <button onClick={onLogout} title="Logout" className="sv2-btn sv2-btn-danger-outline">
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Logout</span>
             </button>
@@ -339,10 +404,10 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
       )}
 
       {/* ── BODY: LEFT SIDEBAR (HISTORY) + MAIN WORKSPACE ── */}
-      <div className="flex-1 flex flex-col md:flex-row">
+      <div className="sv2-layout">
         {/* Left Sidebar: History (Only works where ALL records are proceeded) */}
-        <aside className="w-full md:w-72 shrink-0 border-b md:border-b-0 md:border-r border-border bg-card/50 p-4 space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-border">
+        <aside className="sv2-sidebar">
+          <div className="sv2-sidebar-header">
             <div className="flex items-center gap-2">
               <History className="w-4 h-4 text-emerald-400" />
               <h2 className="text-sm font-bold text-foreground">History</h2>
@@ -365,7 +430,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                 <button
                   key={hw.id}
                   onClick={() => openWork(hw)}
-                  className="w-full text-left p-3 rounded-xl bg-background hover:bg-muted border border-emerald-500/30 transition space-y-1 cursor-pointer"
+                  className="sv2-history-card space-y-1"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-foreground">{hw.name}</span>
@@ -381,7 +446,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
         </aside>
 
         {/* Main Workspace */}
-        <main className="flex-1 p-6 space-y-6 overflow-x-hidden">
+        <main className="sv2-main space-y-6">
           {/* VIEW 1: WORKS DASHBOARD */}
           {view === "works" && (
             <div className="space-y-5">
@@ -400,7 +465,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {works.length === 0 ? (
-                <div className="p-12 rounded-2xl border border-dashed border-border text-center space-y-3">
+                <div className="sv2-empty-state space-y-3">
                   <FolderKanban className="w-10 h-10 text-muted-foreground mx-auto opacity-60" />
                   <h3 className="text-sm font-bold text-foreground">No Works Added Yet</h3>
                   <p className="text-xs text-muted-foreground">Click "Add New Work" (e.g., November 2026, December 2026) to get started.</p>
@@ -411,7 +476,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                     <div
                       key={w.id}
                       onClick={() => openWork(w)}
-                      className="p-5 rounded-2xl bg-card hover:bg-muted/60 border border-border hover:border-blue-500/50 transition cursor-pointer shadow-sm space-y-3"
+                      className="sv2-card sv2-card-interactive p-5 space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-400">
@@ -448,7 +513,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <button onClick={() => setView("works")} className="p-2 rounded-xl border border-border hover:bg-muted">
+                  <button onClick={() => goToWorks(false)} className="p-2 rounded-xl border border-border hover:bg-muted">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
@@ -458,7 +523,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                 </div>
                 <button
                   onClick={() => setShowAddClient(true)}
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="sv2-btn sv2-btn-primary"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add Client</span>
@@ -466,7 +531,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {clients.length === 0 ? (
-                <div className="p-12 rounded-2xl border border-dashed border-border text-center space-y-2">
+                <div className="sv2-empty-state space-y-2">
                   <Building2 className="w-10 h-10 text-muted-foreground mx-auto opacity-60" />
                   <h3 className="text-sm font-bold text-foreground">No Clients in {selectedWork.name}</h3>
                   <p className="text-xs text-muted-foreground">Add a client (e.g., BAJAJ FINSERVE, HDFC) to create campaigns.</p>
@@ -474,7 +539,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {clients.map((cli) => (
-                    <div key={cli.id} className="p-5 rounded-2xl bg-card border border-border flex flex-col justify-between gap-4">
+                    <div key={cli.id} className="sv2-card p-5 flex flex-col justify-between gap-4">
                       <div className="flex items-start justify-between">
                         <div>
                           <h3 className="text-base font-bold text-foreground">{cli.name}</h3>
@@ -484,7 +549,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       </div>
                       <button
                         onClick={() => openClient(cli)}
-                        className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer"
+                        className="sv2-btn sv2-btn-primary w-full"
                       >
                         Client
                       </button>
@@ -512,7 +577,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                 </div>
                 <button
                   onClick={() => setShowCreateCampaign(true)}
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="sv2-btn sv2-btn-primary"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Create Campaign</span>
@@ -520,7 +585,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {campaigns.length === 0 ? (
-                <div className="p-12 rounded-2xl border border-dashed border-border text-center space-y-2">
+                <div className="sv2-empty-state space-y-2">
                   <Megaphone className="w-10 h-10 text-muted-foreground mx-auto opacity-60" />
                   <h3 className="text-sm font-bold text-foreground">No Campaigns Created Yet</h3>
                   <p className="text-xs text-muted-foreground">Click "Create Campaign" to configure dialer settings and upload an immutable data file.</p>
@@ -528,7 +593,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {campaigns.map((cmp) => (
-                    <div key={cmp.id} className="p-5 rounded-2xl bg-card border border-border space-y-3">
+                    <div key={cmp.id} className="sv2-card p-5 space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <h3 className="text-base font-bold text-foreground">{cmp.name}</h3>
@@ -548,7 +613,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
                       <button
                         onClick={() => openCampaign(cmp)}
-                        className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                        className="sv2-btn sv2-btn-success w-full"
                       >
                         Select Agents & Assign Records
                       </button>
@@ -582,7 +647,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {/* Agent Selector */}
-              <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+              <div className="sv2-card p-5 space-y-3">
                 <h3 className="text-sm font-bold text-foreground">1. Select an Agent</h3>
                 {agents.length === 0 ? (
                   <p className="text-xs text-muted-foreground">No agents created yet. Click "Create Agent" in the top navbar.</p>
@@ -613,7 +678,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
               {/* Records & Column Tick-Marks */}
               {selectedAgentId && (
-                <div className="p-4 rounded-2xl bg-card border border-border space-y-4">
+                <div className="sv2-card p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-bold text-foreground">
@@ -646,8 +711,8 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                     </div>
                   </div>
 
-                  <div className="overflow-x-auto border border-border rounded-xl">
-                    <table className="w-full text-left text-xs whitespace-nowrap">
+                  <div className="sv2-table-wrap">
+                    <table className="text-left whitespace-nowrap">
                       <thead className="bg-muted text-foreground">
                         <tr>
                           <th className="p-3 border-b border-border">
@@ -727,7 +792,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <button onClick={() => setView("works")} className="p-2 rounded-xl border border-border hover:bg-muted">
+                  <button onClick={() => goToWorks(false)} className="p-2 rounded-xl border border-border hover:bg-muted">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
@@ -744,8 +809,8 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                 </button>
               </div>
 
-              <div className="rounded-2xl bg-card border border-border overflow-x-auto">
-                <table className="w-full text-left text-xs whitespace-nowrap">
+              <div className="sv2-table-wrap">
+                <table className="text-left whitespace-nowrap">
                   <thead className="bg-muted text-muted-foreground font-semibold">
                     <tr>
                       <th className="p-3.5">Agent Name</th>

@@ -10,12 +10,20 @@ import api from "./services/api";
 import "./App.css";
 
 // Default authorized users for portal direct linking (e.g. /admin/allocations)
-const DEFAULT_SUPERVISOR_USER = {
+const DEFAULT_ADMIN_USER = {
   id: "usr_admin",
   fullName: "Bhushan Gaikwad",
   role: "ADMIN",
   email: "admin@paymagic.in",
   employeeId: "PM-ADM-0001"
+};
+
+const DEFAULT_SUPERVISOR_USER = {
+  id: "usr_supervisor",
+  fullName: "Priya Talekar",
+  role: "SUPERVISOR",
+  email: "supervisor@paymagic.in",
+  employeeId: "PM-SUP-0001"
 };
 
 const DEFAULT_EMPLOYEE_USER = {
@@ -30,7 +38,7 @@ export default function App() {
   const [appMode, setAppMode] = useState(() => {
     if (typeof window !== "undefined") {
       const p = window.location.pathname;
-      if (p.startsWith("/admin") || p.startsWith("/employee")) {
+      if (p.startsWith("/admin") || p.startsWith("/supervisor") || p.startsWith("/employee")) {
         return "portal";
       }
     }
@@ -53,9 +61,13 @@ export default function App() {
       // If directly accessing /admin routes (e.g. /admin/allocations), auto-supply authorized supervisor session
       if (typeof window !== "undefined") {
         const p = window.location.pathname;
-        if (p.startsWith("/admin")) {
+        if (p.startsWith("/supervisor")) {
           localStorage.setItem("paymagic_user", JSON.stringify(DEFAULT_SUPERVISOR_USER));
           return DEFAULT_SUPERVISOR_USER;
+        }
+        if (p.startsWith("/admin")) {
+          localStorage.setItem("paymagic_user", JSON.stringify(DEFAULT_ADMIN_USER));
+          return DEFAULT_ADMIN_USER;
         }
         if (p.startsWith("/employee")) {
           localStorage.setItem("paymagic_user", JSON.stringify(DEFAULT_EMPLOYEE_USER));
@@ -108,10 +120,14 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       const path = window.location.pathname;
-      if (path.startsWith("/admin") || path.startsWith("/employee")) {
+      if (path.startsWith("/admin") || path.startsWith("/supervisor") || path.startsWith("/employee")) {
         setAppMode("portal");
         if (!loggedInUser) {
-          const user = path.startsWith("/admin") ? DEFAULT_SUPERVISOR_USER : DEFAULT_EMPLOYEE_USER;
+          const user = path.startsWith("/supervisor")
+            ? DEFAULT_SUPERVISOR_USER
+            : path.startsWith("/admin")
+            ? DEFAULT_ADMIN_USER
+            : DEFAULT_EMPLOYEE_USER;
           setLoggedInUser(user);
           localStorage.setItem("paymagic_user", JSON.stringify(user));
         }
@@ -130,9 +146,13 @@ export default function App() {
   // Auto-bootstrap JWT token for direct portal deep-links if missing
   useEffect(() => {
     if (appMode === "portal" && !localStorage.getItem("paymagic_token")) {
-      const isEmployeeRoute = typeof window !== "undefined" && window.location.pathname.startsWith("/employee");
+      const p = typeof window !== "undefined" ? window.location.pathname : "";
+      const isEmployeeRoute = p.startsWith("/employee");
+      const isSupervisorRoute = p.startsWith("/supervisor");
       const creds = isEmployeeRoute
         ? { email: "caller@paymagic.in", password: "Emp@123" }
+        : isSupervisorRoute
+        ? { email: "PM-SUP-0001", password: "Admin@123" }
         : { email: "admin@paymagic.in", password: "Admin@123" };
       api.post("/auth/login", creds).then((res) => {
         if (res && (res.token || res.tokens?.accessToken) && res.user) {
@@ -164,8 +184,12 @@ export default function App() {
     setShowLoginModal(false);
     setAppMode("portal");
 
-    const isLeadershipOrSupervisor = ["SUPER_ADMIN", "ADMIN", "SUPERVISOR", "HR"].includes(user.role);
-    const targetRoute = isLeadershipOrSupervisor ? "/admin/overview" : "/employee/dashboard";
+    let targetRoute = "/employee/dashboard";
+    if (user.role === "SUPERVISOR" || user.role === "SUPER_ADMIN") {
+      targetRoute = "/supervisor/works";
+    } else if (["ADMIN", "HR"].includes(user.role)) {
+      targetRoute = "/admin/overview";
+    }
     window.history.pushState(null, "", targetRoute);
   };
 
