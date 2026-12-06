@@ -3,7 +3,7 @@ import api from "../../services/api";
 import { CheckCircle2, Megaphone, RefreshCw } from "lucide-react";
 import "./SupervisorV2.css";
 
-export default function TelecallerV2Assignments({ theme = "dark" }) {
+export default function TelecallerV2Assignments({ theme = "dark", onRecordProceeded }) {
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(false);
   const [proceedingId, setProceedingId] = useState(null);
@@ -29,6 +29,7 @@ export default function TelecallerV2Assignments({ theme = "dark" }) {
       setProceedingId(recordId);
       await api.post(`/v2/telecaller/records/${recordId}/proceed`, { disposition: "Proceeded" });
       await loadAssignments();
+      if (typeof onRecordProceeded === "function") onRecordProceeded();
     } catch (err) {
       console.error("Failed to proceed record:", err);
     } finally {

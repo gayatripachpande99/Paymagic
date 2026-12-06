@@ -524,17 +524,17 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
   };
 
   const summary = dashboardData?.summary || {
-    assigned_accounts: 42,
-    untouched_accounts: 18,
-    ptp_accounts: 8,
-    paid_accounts: 6,
-    calls_dialed_today: 36,
-    answered_calls: 28,
-    connection_rate_pct: 77.78,
-    pending_followups: 12,
-    verified_recovered_amount: 145000,
+    assigned_accounts: 0,
+    untouched_accounts: 0,
+    ptp_accounts: 0,
+    paid_accounts: 0,
+    calls_dialed_today: 0,
+    answered_calls: 0,
+    connection_rate_pct: 0,
+    pending_followups: 0,
+    verified_recovered_amount: 0,
     target_amount: 100000,
-    target_achievement_pct: 145.0
+    target_achievement_pct: 0
   };
 
   const formatTimer = (seconds) => {
@@ -952,7 +952,7 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
           {activeTab === "queue" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               {/* Assigned Campaign Records (Selected Columns Only) */}
-              <TelecallerV2Assignments theme={theme} />
+              <TelecallerV2Assignments theme={theme} onRecordProceeded={loadDashboard} />
 
               {/* Queue Filter Toolbar */}
               <div style={{

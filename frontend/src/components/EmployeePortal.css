@@ -7,6 +7,18 @@
 .employee-portal {
   background-color: var(--bg-main) !important;
   color: var(--text-main) !important;
+  overflow-x: hidden;
+}
+
+.employee-portal .portal-workspace-body {
+  min-width: 0;
+  width: 100%;
+}
+
+.employee-portal main,
+.employee-portal .portal-workspace-body > div {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .employee-portal.theme-light div[style*="background: rgb(8, 19, 46)"],
@@ -80,7 +92,20 @@
   border-bottom: 1px solid var(--border-main) !important;
 }
 
+@media (max-width: 1024px) {
+  .employee-portal .portal-sidebar-nav {
+    width: 205px !important;
+  }
+}
+
 @media (max-width: 768px) {
+  .employee-portal header {
+    height: auto !important;
+    min-height: 56px;
+    padding: 10px 14px !important;
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
   .portal-workspace-body {
     flex-direction: column !important;
   }
@@ -90,5 +115,28 @@
     border-bottom: 1px solid var(--border-main) !important;
     flex-direction: row !important;
     overflow-x: auto;
+    padding: 10px 12px !important;
+    gap: 6px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-sidebar-nav button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .employee-portal main {
+    padding: 16px 14px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .employee-portal main {
+    padding: 12px 10px !important;
+  }
+  .employee-portal div[style*="grid-template-columns"] {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .employee-portal table {
+    font-size: 11px;
   }
 }

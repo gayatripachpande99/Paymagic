@@ -15,23 +15,53 @@ import db, { memoryStore } from "../config/db.js";
 export const getEmployeeDashboard = async (req, res) => {
   try {
     const userId = req.user?.id || "usr_caller_1";
+    const userEmail = (req.user?.email || "").toLowerCase();
     const cases = memoryStore.loan_cases || [];
     const calls = memoryStore.calls || [];
     const ledger = memoryStore.payment_ledger || [];
     const followups = memoryStore.followups || [];
     const employees = memoryStore.employees || [];
 
-    // Assigned accounts for this agent
+    // V2 Campaign records assigned to this agent (from Neon DB or memory fallback)
+    let v2Assigned = 0;
+    let v2Untouched = 0;
+    let v2Proceeded = 0;
+
+    if (db.isPgActive()) {
+      const agRes = await db.query(
+        `SELECT id FROM v2_agents WHERE id = $1 OR LOWER(email) = $2 LIMIT 1`,
+        [userId, userEmail]
+      );
+      const agentId = agRes.rows[0]?.id || userId;
+      const recRes = await db.query(
+        `SELECT status FROM v2_campaign_records WHERE assigned_agent_id = $1`,
+        [agentId]
+      );
+      v2Assigned = recRes.rows.length;
+      v2Untouched = recRes.rows.filter((r) => r.status !== "PROCEEDED").length;
+      v2Proceeded = recRes.rows.filter((r) => r.status === "PROCEEDED").length;
+    } else {
+      const v2Agent = (memoryStore.v2_agents || []).find(
+        (a) => a.id === userId || (a.email && a.email.toLowerCase() === userEmail)
+      );
+      const agentId = v2Agent?.id || userId;
+      const v2Recs = (memoryStore.v2_campaign_records || []).filter((r) => r.assigned_agent_id === agentId);
+      v2Assigned = v2Recs.length;
+      v2Untouched = v2Recs.filter((r) => r.status !== "PROCEEDED").length;
+      v2Proceeded = v2Recs.filter((r) => r.status === "PROCEEDED").length;
+    }
+
+    // Legacy/V1 Assigned accounts for this agent
     const myCases = cases.filter(c => c.assigned_to_id === userId);
-    const totalAssigned = myCases.length;
+    const totalAssigned = v2Assigned + myCases.length;
     const ptpCases = myCases.filter(c => c.status === "Promise to Pay").length;
-    const paidCases = myCases.filter(c => c.status === "Fully Paid" || c.status === "Partially Paid").length;
-    const untouchedCases = myCases.filter(c => (!c.call_attempts || c.call_attempts === 0) && c.status === "New").length;
+    const paidCases = v2Proceeded + myCases.filter(c => c.status === "Fully Paid" || c.status === "Partially Paid").length;
+    const untouchedCases = v2Untouched + myCases.filter(c => (!c.call_attempts || c.call_attempts === 0) && c.status === "New").length;
 
     // Calls made by this agent today
     const myCalls = calls.filter(c => c.caller_id === userId);
-    const totalCallsToday = myCalls.length || 36;
-    const answeredCalls = myCalls.filter(c => c.status === "answered").length || 28;
+    const totalCallsToday = myCalls.length;
+    const answeredCalls = myCalls.filter(c => c.status === "answered").length;
 
     // Verified collections posted for this agent's accounts
     const myCaseIds = myCases.map(c => c.id);
@@ -43,27 +73,28 @@ export const getEmployeeDashboard = async (req, res) => {
 
     // Employee profile & target info
     const empRecord = employees.find(e => e.id === userId);
+    const targetAmount = empRecord?.assigned_target || 100000;
 
     return res.status(200).json({
       success: true,
       data: {
         summary: {
-          assigned_accounts: totalAssigned || 42,
+          assigned_accounts: totalAssigned,
           untouched_accounts: untouchedCases,
-          ptp_accounts: ptpCases || 8,
-          paid_accounts: paidCases || 6,
+          ptp_accounts: ptpCases,
+          paid_accounts: paidCases,
           calls_dialed_today: totalCallsToday,
           answered_calls: answeredCalls,
-          connection_rate_pct: totalCallsToday > 0 ? Math.round((answeredCalls / totalCallsToday) * 10000) / 100 : 77.78,
-          pending_followups: pendingFollowups || 12,
-          verified_recovered_amount: totalVerifiedRecovered || 145000,
-          target_amount: empRecord?.assigned_target || 100000,
-          target_achievement_pct: empRecord?.assigned_target
-            ? Math.round(((totalVerifiedRecovered || 145000) / empRecord.assigned_target) * 10000) / 100
-            : 145.0
+          connection_rate_pct: totalCallsToday > 0 ? Math.round((answeredCalls / totalCallsToday) * 10000) / 100 : 0,
+          pending_followups: pendingFollowups,
+          verified_recovered_amount: totalVerifiedRecovered,
+          target_amount: targetAmount,
+          target_achievement_pct: targetAmount > 0
+            ? Math.round((totalVerifiedRecovered / targetAmount) * 10000) / 100
+            : 0
         },
         presence: {
-          status: empRecord?.shift_status || "ONLINE",
+          status: empRecord?.shift_status || "OFFLINE",
           shift_started_at: "09:00 AM",
           shift_scheduled_end: "06:00 PM"
         }
