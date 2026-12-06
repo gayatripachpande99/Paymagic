@@ -73,7 +73,13 @@ export const memoryStore = {
   customer_contacts: [],
   payment_receipts: [],
   reconciliation_batches: [],
-  reconciliation_records: []
+  reconciliation_records: [],
+  v2_works: [],
+  v2_work_clients: [],
+  v2_campaigns: [],
+  v2_campaign_records: [],
+  v2_agents: [],
+  v2_agent_assignments: []
 };
 
 export const initializeDatabase = async () => {
@@ -85,7 +91,8 @@ export const initializeDatabase = async () => {
     ? {
         connectionString: dbUrl,
         ssl: getSslConfig(dbUrl),
-        connectionTimeoutMillis: 5000
+        connectionTimeoutMillis: 20000,
+        idleTimeoutMillis: 30000
       }
     : {
         host: process.env.PGHOST || "localhost",
@@ -94,7 +101,8 @@ export const initializeDatabase = async () => {
         password: process.env.PGPASSWORD || "postgres",
         database: process.env.PGDATABASE || "paymagic",
         ssl: getSslConfig(),
-        connectionTimeoutMillis: 5000
+        connectionTimeoutMillis: 20000,
+        idleTimeoutMillis: 30000
       };
 
   // 1. Strict Production Enforcement: PostgreSQL is the SOLE source of truth
@@ -118,18 +126,26 @@ export const initializeDatabase = async () => {
       throw new Error(`Production database failure: Cannot connect to PostgreSQL: ${err.message}`);
     }
   } else if (hasPgConfig) {
-    // 2. Non-Production Environments (development / test)
-    try {
-      pool = new Pool(poolConfig);
-      const client = await pool.connect();
-      await client.query("SELECT 1");
-      client.release();
-      isPgActive = true;
-      console.log("Connected to PostgreSQL Database engine. Running automated schema migrations...");
-      await runMigrations(pool);
-    } catch (err) {
-      console.warn("Notice: PostgreSQL server not currently reachable (" + err.message + "). Operating with high-integrity relational fallback store.");
-      isPgActive = false;
+    // 2. Non-Production Environments (development / test) with Neon cold-start retry
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        pool = new Pool(poolConfig);
+        const client = await pool.connect();
+        await client.query("SELECT 1");
+        client.release();
+        isPgActive = true;
+        console.log("Connected to PostgreSQL Database engine (paymagic). Running automated schema migrations...");
+        await runMigrations(pool);
+        break;
+      } catch (err) {
+        if (attempt === 1) {
+          console.warn("PostgreSQL cold-start retry in 1.5s:", err.message);
+          await new Promise((r) => setTimeout(r, 1500));
+        } else {
+          console.warn("Notice: PostgreSQL server not currently reachable (" + err.message + "). Operating with high-integrity relational fallback store.");
+          isPgActive = false;
+        }
+      }
     }
   } else {
     console.warn("Notice: PostgreSQL not configured. Operating with high-integrity relational fallback engine (Dev/Test mode).");
@@ -341,6 +357,9 @@ export const query = async (text, params) => {
 
 export const db = {
   isPgActive: () => isPgActive,
+  get isConfigured() {
+    return isPgActive;
+  },
   getPool: () => pool,
   query,
   transaction,

@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from "uuid";
 import bcrypt from "bcryptjs";
 import * as XLSX from "xlsx";
 import db, { memoryStore } from "../config/db.js";
+import { cacheService } from "../services/cacheService.js";
 
 function ensureMemoryV2() {
   if (!memoryStore.v2_works) memoryStore.v2_works = [];
@@ -28,9 +29,15 @@ function parseJsonField(val, fallback) {
 export const getWorks = async (req, res) => {
   try {
     ensureMemoryV2();
+    const supervisorId = req.user?.id || "usr_supervisor";
+    const cacheKey = `v2:works:${supervisorId}`;
+    const cached = cacheService.get(cacheKey);
+    if (cached) {
+      return res.status(200).json({ success: true, data: cached, cached: true });
+    }
     let works = [];
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       const result = await db.query(
         `SELECT w.*,
           (SELECT COUNT(*)::int FROM v2_work_clients c WHERE c.work_id = w.id) AS client_count,
@@ -42,32 +49,38 @@ export const getWorks = async (req, res) => {
             JOIN v2_campaigns cmp ON cmp.id = r.campaign_id
             WHERE cmp.work_id = w.id AND r.status = 'PROCEEDED') AS proceeded_records
         FROM v2_works w
-        ORDER BY w.created_at DESC`
+        WHERE w.supervisor_id = $1 OR w.supervisor_id IS NULL
+        ORDER BY w.created_at DESC`,
+        [supervisorId]
       );
       works = result.rows.map((w) => ({
         ...w,
         is_history_eligible: Number(w.total_records) > 0 && Number(w.proceeded_records) >= Number(w.total_records)
       }));
     } else {
-      works = memoryStore.v2_works.map((w) => {
-        const clients = memoryStore.v2_work_clients.filter((c) => c.work_id === w.id);
-        const campaigns = memoryStore.v2_campaigns.filter((cmp) => cmp.work_id === w.id);
-        const campIds = new Set(campaigns.map((c) => c.id));
-        const records = memoryStore.v2_campaign_records.filter((r) => campIds.has(r.campaign_id));
-        const proceeded = records.filter((r) => r.status === "PROCEEDED").length;
-        return {
-          ...w,
-          client_count: clients.length,
-          campaign_count: campaigns.length,
-          total_records: records.length,
-          proceeded_records: proceeded,
-          is_history_eligible: records.length > 0 && proceeded >= records.length
-        };
-      });
+      works = memoryStore.v2_works
+        .filter((w) => !w.supervisor_id || w.supervisor_id === supervisorId)
+        .map((w) => {
+          const clients = memoryStore.v2_work_clients.filter((c) => c.work_id === w.id);
+          const campaigns = memoryStore.v2_campaigns.filter((cmp) => cmp.work_id === w.id);
+          const campIds = new Set(campaigns.map((c) => c.id));
+          const records = memoryStore.v2_campaign_records.filter((r) => campIds.has(r.campaign_id));
+          const proceeded = records.filter((r) => r.status === "PROCEEDED").length;
+          return {
+            ...w,
+            client_count: clients.length,
+            campaign_count: campaigns.length,
+            total_records: records.length,
+            proceeded_records: proceeded,
+            is_history_eligible: records.length > 0 && proceeded >= records.length
+          };
+        });
     }
 
     const historyWorks = works.filter((w) => w.is_history_eligible);
-    return res.status(200).json({ success: true, data: { works, historyWorks } });
+    const payload = { works, historyWorks };
+    cacheService.set(cacheKey, payload, 60);
+    return res.status(200).json({ success: true, data: payload });
   } catch (err) {
     console.error("V2 getWorks error:", err);
     return res.status(500).json({ success: false, message: "Failed to load works." });
@@ -86,6 +99,7 @@ export const createWork = async (req, res) => {
       id: `work_${uuidv4()}`,
       name: name.trim(),
       description: (description || "").trim(),
+      supervisor_id: req.user?.id || "usr_supervisor",
       created_by: req.user?.fullName || req.user?.email || "Supervisor",
       created_at: new Date().toISOString(),
       client_count: 0,
@@ -95,13 +109,14 @@ export const createWork = async (req, res) => {
       is_history_eligible: false
     };
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       await db.query(
-        `INSERT INTO v2_works (id, name, description, created_by) VALUES ($1, $2, $3, $4)`,
-        [work.id, work.name, work.description, work.created_by]
+        `INSERT INTO v2_works (id, name, description, supervisor_id, created_by) VALUES ($1, $2, $3, $4, $5)`,
+        [work.id, work.name, work.description, work.supervisor_id, work.created_by]
       );
     }
     memoryStore.v2_works.unshift(work);
+    cacheService.delPattern("v2:*");
 
     return res.status(201).json({ success: true, message: "Work created successfully.", data: work });
   } catch (err) {
@@ -118,7 +133,7 @@ export const getWorkClients = async (req, res) => {
     let work = null;
     let clients = [];
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       const wRes = await db.query(`SELECT * FROM v2_works WHERE id = $1`, [workId]);
       if (wRes.rows.length === 0) {
         return res.status(404).json({ success: false, message: "Work not found." });
@@ -173,13 +188,14 @@ export const createWorkClient = async (req, res) => {
       created_at: new Date().toISOString()
     };
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       await db.query(
         `INSERT INTO v2_work_clients (id, work_id, name, caller_ids) VALUES ($1, $2, $3, $4::jsonb)`,
         [client.id, client.work_id, client.name, JSON.stringify(client.caller_ids)]
       );
     }
     memoryStore.v2_work_clients.unshift(client);
+    cacheService.delPattern("v2:*");
 
     return res.status(201).json({ success: true, message: "Client added to work.", data: client });
   } catch (err) {
@@ -199,7 +215,7 @@ export const addClientCallerId = async (req, res) => {
     }
 
     let updatedIds = [cleanNum];
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       const existing = await db.query(`SELECT caller_ids FROM v2_work_clients WHERE id = $1`, [clientId]);
       if (existing.rows.length === 0) {
         return res.status(404).json({ success: false, message: "Client not found." });
@@ -219,6 +235,7 @@ export const addClientCallerId = async (req, res) => {
       }
     }
 
+    cacheService.delPattern("v2:*");
     return res.status(200).json({ success: true, data: { callerIds: updatedIds } });
   } catch (err) {
     console.error("V2 addClientCallerId error:", err);
@@ -235,7 +252,7 @@ export const getClientCampaigns = async (req, res) => {
     let work = null;
     let campaigns = [];
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       const cRes = await db.query(`SELECT * FROM v2_work_clients WHERE id = $1`, [clientId]);
       if (cRes.rows.length === 0) {
         return res.status(404).json({ success: false, message: "Client not found." });
@@ -340,7 +357,7 @@ export const createClientCampaign = async (req, res) => {
 
     // Lookup client & work
     let client = null;
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       const cRes = await db.query(`SELECT * FROM v2_work_clients WHERE id = $1`, [clientId]);
       if (cRes.rows.length === 0) return res.status(404).json({ success: false, message: "Client not found." });
       client = cRes.rows[0];
@@ -384,7 +401,7 @@ export const createClientCampaign = async (req, res) => {
       created_at: new Date().toISOString()
     }));
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       await db.query(
         `INSERT INTO v2_campaigns (
           id, work_id, client_id, name, category, working_days, ring_time_seconds,
@@ -400,18 +417,26 @@ export const createClientCampaign = async (req, res) => {
         ]
       );
 
-      // Batch insert immutable records
-      for (const rec of records) {
+      // Chunked multi-row batch insert for immutable records
+      const CHUNK_SIZE = 50;
+      for (let i = 0; i < records.length; i += CHUNK_SIZE) {
+        const chunk = records.slice(i, i + CHUNK_SIZE);
+        const values = [];
+        const placeholders = chunk.map((rec, idx) => {
+          const base = idx * 4;
+          values.push(rec.id, rec.campaign_id, rec.row_index, JSON.stringify(rec.row_data));
+          return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}::jsonb, 'PENDING')`;
+        });
         await db.query(
-          `INSERT INTO v2_campaign_records (id, campaign_id, row_index, row_data, status)
-           VALUES ($1, $2, $3, $4::jsonb, 'PENDING')`,
-          [rec.id, rec.campaign_id, rec.row_index, JSON.stringify(rec.row_data)]
+          `INSERT INTO v2_campaign_records (id, campaign_id, row_index, row_data, status) VALUES ${placeholders.join(", ")}`,
+          values
         );
       }
     }
 
     memoryStore.v2_campaigns.unshift(campaign);
     memoryStore.v2_campaign_records.push(...records);
+    cacheService.delPattern("v2:*");
 
     return res.status(201).json({
       success: true,
@@ -433,7 +458,7 @@ export const getCampaignDetails = async (req, res) => {
     let records = [];
     let assignments = [];
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       const cmpRes = await db.query(`SELECT * FROM v2_campaigns WHERE id = $1`, [campaignId]);
       if (cmpRes.rows.length === 0) {
         return res.status(404).json({ success: false, message: "Campaign not found." });
@@ -493,7 +518,7 @@ export const assignCampaignRecords = async (req, res) => {
 
     let targetRecordIds = Array.isArray(recordIds) ? recordIds : [];
     if (selectAll) {
-      if (db.isConfigured) {
+      if (db.isPgActive()) {
         const allRes = await db.query(`SELECT id FROM v2_campaign_records WHERE campaign_id = $1`, [campaignId]);
         targetRecordIds = allRes.rows.map((r) => r.id);
       } else {
@@ -516,7 +541,7 @@ export const assignCampaignRecords = async (req, res) => {
       assigned_at: new Date().toISOString()
     };
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       await db.query(
         `DELETE FROM v2_agent_assignments WHERE campaign_id = $1 AND agent_id = $2`,
         [campaignId, agentId]
@@ -553,6 +578,7 @@ export const assignCampaignRecords = async (req, res) => {
       });
     }
 
+    cacheService.delPattern("v2:*");
     return res.status(200).json({
       success: true,
       message: `Assigned ${targetRecordIds.length} records with ${selectedColumns.length} selected columns.`,
@@ -568,14 +594,24 @@ export const assignCampaignRecords = async (req, res) => {
 export const getV2Agents = async (req, res) => {
   try {
     ensureMemoryV2();
+    const supervisorId = req.user?.id || "usr_supervisor";
+    const cacheKey = `v2:agents:${supervisorId}`;
+    const cached = cacheService.get(cacheKey);
+    if (cached) {
+      return res.status(200).json({ success: true, data: cached, cached: true });
+    }
     let agents = [];
-    if (db.isConfigured) {
-      const result = await db.query(`SELECT * FROM v2_agents ORDER BY created_at DESC`);
+    if (db.isPgActive()) {
+      const result = await db.query(
+        `SELECT * FROM v2_agents WHERE supervisor_id = $1 OR supervisor_id IS NULL ORDER BY created_at DESC`,
+        [supervisorId]
+      );
       agents = result.rows;
     } else {
-      agents = memoryStore.v2_agents;
+      agents = memoryStore.v2_agents.filter((a) => !a.supervisor_id || a.supervisor_id === supervisorId);
     }
     const sanitized = agents.map(({ password_hash, ...rest }) => rest);
+    cacheService.set(cacheKey, sanitized, 60);
     return res.status(200).json({ success: true, data: sanitized });
   } catch (err) {
     console.error("V2 getV2Agents error:", err);
@@ -607,6 +643,7 @@ export const createV2Agent = async (req, res) => {
       email: email.trim().toLowerCase(),
       mobile: mobile.trim(),
       role: agentRole,
+      supervisor_id: req.user?.id || "usr_supervisor",
       profile_completed: false,
       channel,
       password_hash: tempPasswordHash,
@@ -615,11 +652,11 @@ export const createV2Agent = async (req, res) => {
       updated_at: new Date().toISOString()
     };
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       await db.query(
         `INSERT INTO v2_agents (
-          id, agent_code, name, email, mobile, role, profile_completed, channel, password_hash, must_change_password
-        ) VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7, $8, TRUE)`,
+          id, agent_code, name, email, mobile, role, supervisor_id, profile_completed, channel, password_hash, must_change_password
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, FALSE, $8, $9, TRUE)`,
         [
           agent.id,
           agent.agent_code,
@@ -627,12 +664,14 @@ export const createV2Agent = async (req, res) => {
           agent.email,
           agent.mobile,
           agent.role,
+          agent.supervisor_id,
           agent.channel,
           agent.password_hash
         ]
       );
     }
     memoryStore.v2_agents.unshift(agent);
+    cacheService.delPattern("v2:*");
 
     const { password_hash, ...safeAgent } = agent;
     return res.status(201).json({
@@ -669,7 +708,7 @@ export const completeV2Agent = async (req, res) => {
       ifscCode
     } = req.body;
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       const result = await db.query(
         `UPDATE v2_agents SET
           yucollect_id = $1,
@@ -715,6 +754,7 @@ export const completeV2Agent = async (req, res) => {
       if (result.rows.length === 0) {
         return res.status(404).json({ success: false, message: "Agent not found." });
       }
+      cacheService.delPattern("v2:*");
       return res.status(200).json({
         success: true,
         message: "Agent profile completed.",
@@ -766,7 +806,7 @@ export const getTelecallerAssignments = async (req, res) => {
     let agent = null;
     let assignments = [];
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       const agRes = await db.query(
         `SELECT * FROM v2_agents WHERE LOWER(email) = $1 OR id = $2 LIMIT 1`,
         [userEmail, userId]
@@ -872,7 +912,7 @@ export const proceedTelecallerRecord = async (req, res) => {
     const { recordId } = req.params;
     const { disposition } = req.body;
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       const result = await db.query(
         `UPDATE v2_campaign_records
          SET status = 'PROCEEDED', proceeded_at = CURRENT_TIMESTAMP, disposition = $1
@@ -891,6 +931,7 @@ export const proceedTelecallerRecord = async (req, res) => {
     rec.status = "PROCEEDED";
     rec.proceeded_at = new Date().toISOString();
     rec.disposition = disposition || "Proceeded";
+    cacheService.delPattern("v2:*");
     return res.status(200).json({ success: true, message: "Record marked as proceeded.", data: rec });
   } catch (err) {
     console.error("V2 proceedTelecallerRecord error:", err);
@@ -913,7 +954,7 @@ export const changeAgentPassword = async (req, res) => {
     const userEmail = (req.user?.email || "").toLowerCase();
     const hashed = await bcrypt.hash(String(newPassword).trim(), 10);
 
-    if (db.isConfigured) {
+    if (db.isPgActive()) {
       const result = await db.query(
         `UPDATE v2_agents
          SET password_hash = $1, must_change_password = FALSE, updated_at = CURRENT_TIMESTAMP

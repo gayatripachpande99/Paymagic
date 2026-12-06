@@ -38,7 +38,7 @@ export const login = async (req, res) => {
           (a.id && a.id.toLowerCase() === cleanId) ||
           (a.mobile && a.mobile === identifier)
       );
-      if (!v2Agent && db.isConfigured) {
+      if (!v2Agent && db.isPgActive()) {
         const agRes = await db.query(
           `SELECT * FROM v2_agents
            WHERE LOWER(email) = $1 OR LOWER(agent_code) = $1 OR LOWER(id) = $1 OR mobile = $2
