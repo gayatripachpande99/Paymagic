@@ -560,7 +560,10 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                             All Proceeded
                           </span>
                         ) : (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400">
+                          <span
+                            style={{ color: "#10b981", backgroundColor: "transparent" }}
+                            className="text-[11px] font-bold"
+                          >
                             Active
                           </span>
                         )}
@@ -735,8 +738,8 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {/* Agent Selector */}
-              <div className="sv2-card p-5 space-y-3">
-                <h3 className="text-sm font-bold text-foreground m-0">1. Select an Agent</h3>
+              <div className="sv2-card sv2-section-card">
+                <h3 className="sv2-section-title">1. Select an Agent</h3>
                 {agents.length === 0 ? (
                   <div className="sv2-agent-empty">
                     <span className="text-xs text-muted-foreground">No agents created yet.</span>
@@ -760,10 +763,10 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                           onClick={() => handleSelectAgentForCampaign(ag.id)}
                           className={`sv2-agent-chip ${active ? "sv2-agent-chip-active" : ""}`}
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="sv2-agent-chip-top">
                             <span className="sv2-agent-name">{ag.name}</span>
                             {isAssigned && (
-                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300">
+                              <span className="sv2-assigned-badge">
                                 Assigned
                               </span>
                             )}
@@ -780,13 +783,13 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
               {/* Records & Column Tick-Marks */}
               {selectedAgentId && (
-                <div className="sv2-card p-5 space-y-4">
+                <div className="sv2-card sv2-section-card">
                   <div className="sv2-assign-toolbar">
                     <div>
-                      <h3 className="text-sm font-bold text-foreground m-0">
+                      <h3 className="sv2-section-title">
                         2. Tick Columns (Shown to Telecaller) &amp; Select Records
                       </h3>
-                      <div className="flex flex-wrap items-center gap-2 mt-2">
+                      <div className="sv2-assign-counters">
                         <span className="sv2-pill-completed">
                           Columns: {selectedColumns.length}/{(selectedCampaign.file_columns || []).length}
                         </span>
@@ -796,7 +799,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="sv2-assign-actions">
                       <button
                         type="button"
                         onClick={() => {
