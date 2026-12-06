@@ -449,13 +449,13 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
         {/* Main Workspace */}
         <main className="sv2-main space-y-6">
           {createdAgentCreds && (
-            <div className="sv2-card p-4 border border-emerald-500/40 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs space-y-1">
-                <div className="font-bold text-emerald-400">
+            <div className="sv2-cred-banner">
+              <div className="sv2-cred-info">
+                <div className="sv2-cred-title">
                   {createdAgentCreds.role} Created: {createdAgentCreds.name} ({createdAgentCreds.email})
                 </div>
-                <div className="text-foreground">
-                  Agent ID &amp; Temporary Password: <span className="font-mono font-bold px-2 py-0.5 rounded bg-background border border-border">{createdAgentCreds.agentCode}</span>
+                <div className="sv2-cred-sub">
+                  Agent ID &amp; Temporary Password: <span className="sv2-cred-code">{createdAgentCreds.agentCode}</span>
                 </div>
               </div>
               <button type="button" onClick={() => setCreatedAgentCreds(null)} className="sv2-btn sv2-btn-outline">
@@ -616,20 +616,20 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               ) : (
                 <div className="sv2-campaigns-grid">
                   {campaigns.map((cmp) => (
-                    <div key={cmp.id} className="sv2-card sv2-campaign-card">
-                      <div className="flex items-start justify-between gap-2">
+                    <div key={cmp.id} className="sv2-card sv2-card-interactive sv2-campaign-card">
+                      <div className="sv2-campaign-card-top">
                         <div>
-                          <h3 className="text-base font-bold text-foreground m-0">{cmp.name}</h3>
-                          <span className="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/15 text-blue-400">
+                          <h3 className="sv2-campaign-title">{cmp.name}</h3>
+                          <span className="sv2-campaign-type-pill">
                             {cmp.category}
                           </span>
                         </div>
-                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 flex items-center gap-1">
+                        <span className="sv2-lock-pill">
                           <Lock className="w-3 h-3" /> File Locked
                         </span>
                       </div>
 
-                      <div className="text-xs text-muted-foreground space-y-1">
+                      <div className="sv2-campaign-meta">
                         <p className="m-0"><strong>File:</strong> {cmp.file_name} ({cmp.total_records} records)</p>
                         <p className="m-0"><strong>Progress:</strong> {cmp.proceeded_records || 0} proceeded • {cmp.assigned_records || 0} assigned</p>
                       </div>
@@ -694,8 +694,8 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                           onClick={() => handleSelectAgentForCampaign(ag.id)}
                           className={`sv2-agent-chip ${active ? "sv2-agent-chip-active" : ""}`}
                         >
-                          <div className="text-xs font-bold">{ag.name}</div>
-                          <div className={`text-[10px] mt-0.5 ${active ? "text-blue-100" : "text-muted-foreground"}`}>
+                          <div className="sv2-agent-name">{ag.name}</div>
+                          <div className={`sv2-agent-meta ${active ? "sv2-agent-meta-active" : ""}`}>
                             {ag.agent_code || ag.email} • {ag.role === "FIELD_AGENT" || ag.channel === "FIELD" ? "Field Agent" : "Telecaller"}
                           </div>
                         </button>
