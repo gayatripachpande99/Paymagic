@@ -15,7 +15,6 @@ import {
   CheckCircle2,
   Clock,
   LogOut,
-  Home,
   CheckSquare,
   Square,
   Send
@@ -54,6 +53,17 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const [showCreateCampaign, setShowCreateCampaign] = useState(false);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState(null);
+  const [presenceOnline, setPresenceOnline] = useState(false);
+
+  const togglePresence = async () => {
+    const next = !presenceOnline;
+    setPresenceOnline(next);
+    try {
+      await api.post("/employee/presence", { status: next ? "ONLINE" : "OFFLINE" });
+    } catch {
+      // Keep UI presence responsive
+    }
+  };
 
   const notify = (msg, type = "success") => {
     setToast({ msg, type });
@@ -386,13 +396,18 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
             <span>Agent List ({agents.length})</span>
           </button>
 
+          <button
+            type="button"
+            onClick={togglePresence}
+            className={`sv2-presence-btn ${presenceOnline ? "sv2-presence-online" : "sv2-presence-offline"}`}
+            title="Toggle Online / Offline status"
+          >
+            <span className="sv2-presence-dot" />
+            <span>{presenceOnline ? "ONLINE" : "OFFLINE"}</span>
+          </button>
+
           <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
 
-          {onBackToHome && (
-            <button onClick={onBackToHome} title="Website" className="sv2-btn sv2-btn-outline !px-2.5">
-              <Home className="w-4 h-4" />
-            </button>
-          )}
           {onLogout && (
             <button onClick={onLogout} title="Logout" className="sv2-btn sv2-btn-danger-outline">
               <LogOut className="w-3.5 h-3.5" />

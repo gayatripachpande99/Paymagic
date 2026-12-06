@@ -1,0 +1,94 @@
+/* ─────────────────────────────────────────────────────────────
+   PAYMAGIC TELECALLER & FIELD AGENT PORTAL — DUAL THEME CSS
+   Supports Dark ([data-theme="dark"]) & Light ([data-theme="light"])
+   Consistent 8px box border-radius across all cards, inputs, tables
+   ───────────────────────────────────────────────────────────── */
+
+.employee-portal {
+  background-color: var(--bg-main) !important;
+  color: var(--text-main) !important;
+}
+
+.employee-portal.theme-light div[style*="background: rgb(8, 19, 46)"],
+.employee-portal.theme-light div[style*="background: #08132e"],
+.employee-portal.theme-light div[style*="background: rgb(7, 14, 34)"],
+.employee-portal.theme-light div[style*="background: #070e22"],
+.employee-portal.theme-light div[style*="background: rgb(2, 8, 27)"],
+.employee-portal.theme-light div[style*="background: #02081b"],
+.employee-portal.theme-light div[style*="background: rgb(5, 19, 54)"],
+.employee-portal.theme-light div[style*="background: #051336"],
+.employee-portal.theme-light aside[style*="background"] {
+  background: var(--card-bg-main) !important;
+  border-color: var(--border-main) !important;
+  box-shadow: var(--shadow-subtle);
+}
+
+.employee-portal.theme-light [style*="color: rgb(255, 255, 255)"],
+.employee-portal.theme-light [style*="color: #ffffff"],
+.employee-portal.theme-light [style*="color: rgb(248, 250, 252)"],
+.employee-portal.theme-light [style*="color: #f8fafc"],
+.employee-portal.theme-light [style*="color: rgb(203, 213, 225)"],
+.employee-portal.theme-light [style*="color: #cbd5e1"] {
+  color: var(--text-main) !important;
+}
+
+.employee-portal.theme-light [style*="color: rgb(148, 163, 184)"],
+.employee-portal.theme-light [style*="color: #94a3b8"] {
+  color: var(--muted-text-main) !important;
+}
+
+/* Consistent 8px box border-radius on all portal cards, panels, inputs, and tables */
+.employee-portal div[style*="border-radius: 12px"],
+.employee-portal div[style*="border-radius: 14px"],
+.employee-portal div[style*="border-radius: 16px"],
+.employee-portal button[style*="border-radius: 10px"],
+.employee-portal button[style*="border-radius: 12px"] {
+  border-radius: 8px !important;
+}
+
+.employee-portal input[type="text"],
+.employee-portal input[type="number"],
+.employee-portal input[type="password"],
+.employee-portal input[type="date"],
+.employee-portal select,
+.employee-portal textarea {
+  background-color: var(--muted-bg-main) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-main) !important;
+  border-radius: 8px !important;
+  outline: none;
+}
+
+.employee-portal select option {
+  background-color: var(--card-bg-main) !important;
+  color: var(--text-main) !important;
+}
+
+.employee-portal table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.employee-portal th {
+  background-color: var(--muted-bg-main) !important;
+  color: var(--muted-text-main) !important;
+  border-bottom: 1px solid var(--border-main) !important;
+}
+
+.employee-portal td {
+  color: var(--text-main) !important;
+  border-bottom: 1px solid var(--border-main) !important;
+}
+
+@media (max-width: 768px) {
+  .portal-workspace-body {
+    flex-direction: column !important;
+  }
+  .portal-sidebar-nav {
+    width: 100% !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border-main) !important;
+    flex-direction: row !important;
+    overflow-x: auto;
+  }
+}

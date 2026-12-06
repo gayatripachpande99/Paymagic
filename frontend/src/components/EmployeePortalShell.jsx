@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import TelecallerV2Assignments from "./supervisor_v2/TelecallerV2Assignments";
+import "./EmployeePortal.css";
 import {
   Layers,
   PhoneCall,
@@ -125,6 +126,10 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
   const [confirmPasswordInput, setConfirmPasswordInput] = useState("");
   const [pwdSaving, setPwdSaving] = useState(false);
   const [pwdError, setPwdError] = useState("");
+
+  useEffect(() => {
+    setMustChangePassword(Boolean(user?.mustChangePassword));
+  }, [user?.id, user?.mustChangePassword]);
 
   const handleSetNewPassword = async (e) => {
     e.preventDefault();
@@ -946,15 +951,15 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
           ═══════════════════════════════════════════════════════ */}
           {activeTab === "queue" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-              {/* Supervisor V2 Assigned Campaign Records (Selected Columns Only) */}
-              <TelecallerV2Assignments />
+              {/* Assigned Campaign Records (Selected Columns Only) */}
+              <TelecallerV2Assignments theme={theme} />
 
               {/* Queue Filter Toolbar */}
               <div style={{
                 padding: "12px 16px",
-                borderRadius: "12px",
-                background: "#08132e",
-                border: "1px solid rgba(255, 255, 255, 0.08)",
+                borderRadius: "8px",
+                background: isLight ? "#FFFFFF" : "#08132e",
+                border: isLight ? "1px solid #E2E8F0" : "1px solid rgba(255, 255, 255, 0.08)",
                 display: "flex",
                 flexWrap: "wrap",
                 gap: "10px",

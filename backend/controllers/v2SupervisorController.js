@@ -981,6 +981,7 @@ export const proceedTelecallerRecord = async (req, res) => {
       if (result.rows.length === 0) {
         return res.status(404).json({ success: false, message: "Record not found." });
       }
+      cacheService.delPattern("v2:*");
       return res.status(200).json({ success: true, message: "Record marked as proceeded.", data: result.rows[0] });
     }
 
@@ -1010,15 +1011,16 @@ export const changeAgentPassword = async (req, res) => {
 
     const userId = req.user?.id;
     const userEmail = (req.user?.email || "").toLowerCase();
+    const empId = (req.user?.employeeId || "").toLowerCase();
     const hashed = await bcrypt.hash(String(newPassword).trim(), 10);
 
     if (db.isPgActive()) {
       const result = await db.query(
         `UPDATE v2_agents
          SET password_hash = $1, must_change_password = FALSE, updated_at = CURRENT_TIMESTAMP
-         WHERE id = $2 OR LOWER(email) = $3
+         WHERE id = $2 OR LOWER(email) = $3 OR LOWER(agent_code) = $4
          RETURNING id, agent_code, name, email, role, must_change_password`,
-        [hashed, userId, userEmail]
+        [hashed, userId, userEmail, empId]
       );
       if (result.rows.length === 0) {
         return res.status(404).json({ success: false, message: "Agent account not found." });
@@ -1026,13 +1028,17 @@ export const changeAgentPassword = async (req, res) => {
     }
 
     const idx = memoryStore.v2_agents.findIndex(
-      (a) => a.id === userId || (a.email && a.email.toLowerCase() === userEmail)
+      (a) =>
+        a.id === userId ||
+        (a.email && a.email.toLowerCase() === userEmail) ||
+        (a.agent_code && a.agent_code.toLowerCase() === empId)
     );
     if (idx !== -1) {
       memoryStore.v2_agents[idx].password_hash = hashed;
       memoryStore.v2_agents[idx].must_change_password = false;
       memoryStore.v2_agents[idx].updated_at = new Date().toISOString();
     }
+    cacheService.delPattern("v2:*");
 
     return res.status(200).json({
       success: true,

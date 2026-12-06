@@ -60,7 +60,7 @@ export const login = async (req, res) => {
           designation: agentRole === "FIELD_AGENT" ? "Field Agent" : "Telecaller",
           phone: v2Agent.mobile,
           password_hash: v2Agent.password_hash || null,
-          must_change_password: v2Agent.must_change_password !== false,
+          must_change_password: Boolean(v2Agent.must_change_password),
           is_v2_agent: true,
           is_active: true
         };
