@@ -303,6 +303,64 @@ export const getClientCampaigns = async (req, res) => {
   }
 };
 
+export const getLastCampaignSettings = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { clientId } = req.params;
+    const supervisorId = req.user?.id || "usr_supervisor";
+    let lastCmp = null;
+
+    if (db.isPgActive()) {
+      const clientRes = await db.query(
+        `SELECT * FROM v2_campaigns WHERE client_id = $1 ORDER BY created_at DESC LIMIT 1`,
+        [clientId]
+      );
+      if (clientRes.rows.length > 0) {
+        lastCmp = clientRes.rows[0];
+      } else {
+        const supRes = await db.query(
+          `SELECT cmp.* FROM v2_campaigns cmp
+           JOIN v2_works w ON w.id = cmp.work_id
+           WHERE w.supervisor_id = $1 OR w.supervisor_id IS NULL
+           ORDER BY cmp.created_at DESC LIMIT 1`,
+          [supervisorId]
+        );
+        lastCmp = supRes.rows[0] || null;
+      }
+    } else {
+      lastCmp =
+        memoryStore.v2_campaigns.find((c) => c.client_id === clientId) ||
+        memoryStore.v2_campaigns[0] ||
+        null;
+    }
+
+    if (!lastCmp) {
+      return res.status(404).json({
+        success: false,
+        message: "No previous campaign settings found in database."
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        sourceCampaignName: lastCmp.name,
+        category: lastCmp.category,
+        workingDays: parseJsonField(lastCmp.working_days, ["MON", "TUE", "WED", "THU", "FRI", "SAT"]),
+        ringTimeSeconds: lastCmp.ring_time_seconds != null ? String(lastCmp.ring_time_seconds) : "30",
+        ratio: lastCmp.ratio != null ? String(lastCmp.ratio) : "",
+        autoDisposeWrapupTime: lastCmp.auto_dispose_wrapup_time != null ? String(lastCmp.auto_dispose_wrapup_time) : "15",
+        callerIds: parseJsonField(lastCmp.caller_ids, []),
+        enableAutochurn: Boolean(lastCmp.enable_autochurn),
+        enableIntensity: Boolean(lastCmp.enable_intensity)
+      }
+    });
+  } catch (err) {
+    console.error("V2 getLastCampaignSettings error:", err);
+    return res.status(500).json({ success: false, message: "Failed to load last campaign settings." });
+  }
+};
+
 export const createClientCampaign = async (req, res) => {
   try {
     ensureMemoryV2();

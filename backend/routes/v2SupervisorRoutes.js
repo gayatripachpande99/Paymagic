@@ -7,6 +7,7 @@ import {
   createWorkClient,
   addClientCallerId,
   getClientCampaigns,
+  getLastCampaignSettings,
   createClientCampaign,
   getCampaignDetails,
   assignCampaignRecords,
@@ -34,6 +35,7 @@ router.post("/supervisor/works/:workId/clients", authenticate, requireRoles("SUP
 router.patch("/supervisor/clients/:clientId/caller-ids", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), addClientCallerId);
 
 router.get("/supervisor/clients/:clientId/campaigns", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getClientCampaigns);
+router.get("/supervisor/clients/:clientId/campaigns/last-settings", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getLastCampaignSettings);
 router.post(
   "/supervisor/clients/:clientId/campaigns",
   authenticate,

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { X, Lock, Upload, CheckCircle2, AlertCircle } from "lucide-react";
+import { X, Lock, Upload, CheckCircle2, AlertCircle, Copy } from "lucide-react";
+import api from "../../services/api";
 import "./SupervisorV2.css";
 
 const PRODUCT_OPTIONS = [
@@ -241,8 +242,42 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
   const [file, setFile] = useState(null);
   const [newCallerId, setNewCallerId] = useState("");
   const [error, setError] = useState("");
+  const [loadingLast, setLoadingLast] = useState(false);
+  const [lastSettingSource, setLastSettingSource] = useState("");
 
   const availableCallerIds = client?.caller_ids?.length > 0 ? client.caller_ids : ["+91 70381 55166"];
+
+  const handleUseLastSetting = async () => {
+    try {
+      setLoadingLast(true);
+      setError("");
+      const res = await api.get(`/v2/supervisor/clients/${client.id}/campaigns/last-settings`);
+      const d = res?.data;
+      if (!d) {
+        setError("No previous campaign settings found.");
+        return;
+      }
+      setForm((prev) => ({
+        ...prev,
+        // Keep user's new Campaign Name (must be entered fresh)
+        category: d.category || "",
+        workingDays: Array.isArray(d.workingDays) && d.workingDays.length > 0 ? d.workingDays : prev.workingDays,
+        ringTimeSeconds: d.ringTimeSeconds ?? "30",
+        ratio: d.ratio ?? "",
+        autoDisposeWrapupTime: d.autoDisposeWrapupTime ?? "15",
+        callerIds: Array.isArray(d.callerIds) ? d.callerIds : [],
+        enableAutochurn: Boolean(d.enableAutochurn),
+        enableIntensity: Boolean(d.enableIntensity)
+      }));
+      // File must always be uploaded fresh
+      setFile(null);
+      setLastSettingSource(d.sourceCampaignName || "Previous Campaign");
+    } catch (err) {
+      setError(err.message || "No previous campaign settings found in database.");
+    } finally {
+      setLoadingLast(false);
+    }
+  };
 
   const handleAddNumber = async () => {
     const clean = newCallerId.trim();
@@ -297,6 +332,29 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
             <h3 className="sv2-modal-title">Create Campaign — {client?.name}</h3>
           </div>
           <button type="button" onClick={onClose} className="sv2-modal-close"><X className="w-4 h-4" /></button>
+        </div>
+
+        <div className="sv2-last-setting-bar">
+          <div className="text-xs text-foreground">
+            {lastSettingSource ? (
+              <span className="text-emerald-400 font-semibold">
+                Loaded settings from &quot;{lastSettingSource}&quot;. Enter Campaign Name &amp; upload file.
+              </span>
+            ) : (
+              <span className="text-muted-foreground font-semibold">
+                Reuse previous campaign settings
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleUseLastSetting}
+            disabled={loadingLast}
+            className="sv2-btn sv2-btn-outline"
+          >
+            <Copy className="w-3.5 h-3.5" />
+            <span>{loadingLast ? "Loading..." : "Use Last Setting"}</span>
+          </button>
         </div>
 
         {error && (
