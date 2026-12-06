@@ -227,25 +227,44 @@ export function SimpleNameModal({ title, buttonLabel, onClose, onSubmit, loading
   );
 }
 
-export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId, loading }) {
+export function CreateCampaignV2Modal({ client, editingCampaign = null, onClose, onSubmit, onAddCallerId, loading }) {
+  const isEdit = Boolean(editingCampaign);
   const [form, setForm] = useState({
-    name: "",
-    category: "",
-    workingDays: ["MON", "TUE", "WED", "THU", "FRI", "SAT"],
-    ringTimeSeconds: "30",
-    ratio: "",
-    autoDisposeWrapupTime: "15",
-    callerIds: [],
-    enableAutochurn: false,
-    enableIntensity: false
+    name: editingCampaign?.name || "",
+    category: editingCampaign?.category || "",
+    workingDays: Array.isArray(editingCampaign?.working_days) && editingCampaign.working_days.length > 0
+      ? editingCampaign.working_days
+      : ["MON", "TUE", "WED", "THU", "FRI", "SAT"],
+    ringTimeSeconds: editingCampaign?.ring_time_seconds != null ? String(editingCampaign.ring_time_seconds) : "30",
+    ratio: editingCampaign?.ratio != null ? String(editingCampaign.ratio) : "",
+    autoDisposeWrapupTime: editingCampaign?.auto_dispose_wrapup_time != null ? String(editingCampaign.auto_dispose_wrapup_time) : "15",
+    callerIds: Array.isArray(editingCampaign?.caller_ids) ? editingCampaign.caller_ids : [],
+    enableAutochurn: Boolean(editingCampaign?.enable_autochurn),
+    enableIntensity: Boolean(editingCampaign?.enable_intensity)
   });
   const [file, setFile] = useState(null);
   const [newCallerId, setNewCallerId] = useState("");
   const [error, setError] = useState("");
   const [loadingLast, setLoadingLast] = useState(false);
-  const [lastSettingSource, setLastSettingSource] = useState("");
+  const [settingStatusMsg, setSettingStatusMsg] = useState("");
 
   const availableCallerIds = client?.caller_ids?.length > 0 ? client.caller_ids : ["+91 70381 55166"];
+
+  const applySettingsPayload = (d, label) => {
+    setForm((prev) => ({
+      ...prev,
+      category: d.category || "",
+      workingDays: Array.isArray(d.workingDays) && d.workingDays.length > 0 ? d.workingDays : prev.workingDays,
+      ringTimeSeconds: d.ringTimeSeconds ?? "30",
+      ratio: d.ratio ?? "",
+      autoDisposeWrapupTime: d.autoDisposeWrapupTime ?? "15",
+      callerIds: Array.isArray(d.callerIds) ? d.callerIds : [],
+      enableAutochurn: Boolean(d.enableAutochurn),
+      enableIntensity: Boolean(d.enableIntensity)
+    }));
+    if (!isEdit) setFile(null);
+    setSettingStatusMsg(label);
+  };
 
   const handleUseLastSetting = async () => {
     try {
@@ -253,27 +272,47 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
       setError("");
       const res = await api.get(`/v2/supervisor/clients/${client.id}/campaigns/last-settings`);
       const d = res?.data;
-      if (!d) {
-        setError("No previous campaign settings found.");
-        return;
-      }
-      setForm((prev) => ({
-        ...prev,
-        // Keep user's new Campaign Name (must be entered fresh)
-        category: d.category || "",
-        workingDays: Array.isArray(d.workingDays) && d.workingDays.length > 0 ? d.workingDays : prev.workingDays,
-        ringTimeSeconds: d.ringTimeSeconds ?? "30",
-        ratio: d.ratio ?? "",
-        autoDisposeWrapupTime: d.autoDisposeWrapupTime ?? "15",
-        callerIds: Array.isArray(d.callerIds) ? d.callerIds : [],
-        enableAutochurn: Boolean(d.enableAutochurn),
-        enableIntensity: Boolean(d.enableIntensity)
-      }));
-      // File must always be uploaded fresh
-      setFile(null);
-      setLastSettingSource(d.sourceCampaignName || "Previous Campaign");
+      if (!d) return setError("No previous campaign settings found.");
+      applySettingsPayload(d, `Loaded last settings from "${d.sourceCampaignName || "Previous Campaign"}".`);
     } catch (err) {
       setError(err.message || "No previous campaign settings found in database.");
+    } finally {
+      setLoadingLast(false);
+    }
+  };
+
+  const handleApplyStaticSetting = async () => {
+    try {
+      setLoadingLast(true);
+      setError("");
+      const res = await api.get("/v2/supervisor/campaign-static-setting");
+      if (!res?.data) return setError("No static campaign setting saved yet.");
+      applySettingsPayload(res.data, "Applied saved Static Setting.");
+    } catch (err) {
+      setError(err.message || "No static campaign setting saved yet.");
+    } finally {
+      setLoadingLast(false);
+    }
+  };
+
+  const handleSaveStaticSetting = async () => {
+    try {
+      setLoadingLast(true);
+      setError("");
+      if (!form.category) return setError("Select Campaign Type before saving Static Setting.");
+      await api.post("/v2/supervisor/campaign-static-setting", {
+        category: form.category,
+        workingDays: form.workingDays,
+        ringTimeSeconds: form.ringTimeSeconds,
+        ratio: form.ratio,
+        autoDisposeWrapupTime: form.autoDisposeWrapupTime,
+        callerIds: form.callerIds,
+        enableAutochurn: form.enableAutochurn,
+        enableIntensity: form.enableIntensity
+      });
+      setSettingStatusMsg("Saved current configuration as Static Setting.");
+    } catch (err) {
+      setError(err.message || "Failed to save static setting.");
     } finally {
       setLoadingLast(false);
     }
@@ -307,7 +346,23 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
     if (form.category === "INBOUND" && form.callerIds.length === 0) {
       return setError("Please select at least one Caller ID.");
     }
-    if (!file) return setError("Please upload an Excel/CSV file (.xlsx, .xls, .csv) for this campaign.");
+    if (!isEdit && !file) return setError("Please upload an Excel/CSV file (.xlsx, .xls, .csv) for this campaign.");
+
+    if (isEdit) {
+      onSubmit({
+        id: editingCampaign.id,
+        name: form.name.trim(),
+        category: form.category,
+        workingDays: form.workingDays,
+        ringTimeSeconds: form.ringTimeSeconds,
+        ratio: form.ratio,
+        autoDisposeWrapupTime: form.autoDisposeWrapupTime,
+        callerIds: form.callerIds,
+        enableAutochurn: form.enableAutochurn,
+        enableIntensity: form.enableIntensity
+      });
+      return;
+    }
 
     const fd = new FormData();
     fd.append("name", form.name.trim());
@@ -329,32 +384,33 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
       <div className="sv2-modal max-w-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="sv2-modal-header">
           <div>
-            <h3 className="sv2-modal-title">Create Campaign — {client?.name}</h3>
+            <h3 className="sv2-modal-title">
+              {isEdit ? `Edit Campaign — ${editingCampaign.name}` : `Create Campaign — ${client?.name}`}
+            </h3>
           </div>
           <button type="button" onClick={onClose} className="sv2-modal-close"><X className="w-4 h-4" /></button>
         </div>
 
         <div className="sv2-last-setting-bar">
           <div className="text-xs text-foreground">
-            {lastSettingSource ? (
-              <span className="text-emerald-400 font-semibold">
-                Loaded settings from &quot;{lastSettingSource}&quot;. Enter Campaign Name &amp; upload file.
-              </span>
+            {settingStatusMsg ? (
+              <span className="text-emerald-400 font-semibold">{settingStatusMsg}</span>
             ) : (
-              <span className="text-muted-foreground font-semibold">
-                Reuse previous campaign settings
-              </span>
+              <span className="text-muted-foreground font-semibold">Campaign Settings Presets</span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={handleUseLastSetting}
-            disabled={loadingLast}
-            className="sv2-btn sv2-btn-outline"
-          >
-            <Copy className="w-3.5 h-3.5" />
-            <span>{loadingLast ? "Loading..." : "Use Last Setting"}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={handleUseLastSetting} disabled={loadingLast} className="sv2-btn sv2-btn-outline">
+              <Copy className="w-3.5 h-3.5" />
+              <span>{loadingLast ? "Loading..." : "Use Last Setting"}</span>
+            </button>
+            <button type="button" onClick={handleApplyStaticSetting} disabled={loadingLast} className="sv2-btn sv2-btn-outline">
+              <span>Apply Static Setting</span>
+            </button>
+            <button type="button" onClick={handleSaveStaticSetting} disabled={loadingLast} className="sv2-btn sv2-btn-primary">
+              <span>Save Static Setting</span>
+            </button>
+          </div>
         </div>
 
         {error && (
@@ -509,32 +565,46 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
             </div>
           )}
 
-          {/* NEW FIELD: Upload Immutable File */}
-          <div className="sv2-upload-box">
-            <div className="sv2-upload-header">
-              <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Upload className="w-4 h-4 text-blue-400" />
-                <span>Upload Campaign File (.xlsx, .xls, .csv) *</span>
-              </label>
-              <span className="sv2-lock-pill">
-                <Lock className="w-3 h-3" /> Immutable After Upload
-              </span>
+          {/* Immutable File Section */}
+          {isEdit ? (
+            <div className="sv2-upload-box">
+              <div className="sv2-upload-header">
+                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <Lock className="w-4 h-4 text-amber-400" />
+                  <span>{editingCampaign.file_name} ({editingCampaign.total_records} records)</span>
+                </span>
+                <span className="sv2-lock-pill">
+                  <Lock className="w-3 h-3" /> Locked • Read-Only
+                </span>
+              </div>
             </div>
-            <input
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-              className="sv2-file-input"
-            />
-            <p className="text-[11px] text-muted-foreground m-0">
-              Once created, no one can modify or replace the uploaded file content or its records.
-            </p>
-          </div>
+          ) : (
+            <div className="sv2-upload-box">
+              <div className="sv2-upload-header">
+                <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <Upload className="w-4 h-4 text-blue-400" />
+                  <span>Upload Campaign File (.xlsx, .xls, .csv) *</span>
+                </label>
+                <span className="sv2-lock-pill">
+                  <Lock className="w-3 h-3" /> Immutable After Upload
+                </span>
+              </div>
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                className="sv2-file-input"
+              />
+              <p className="text-[11px] text-muted-foreground m-0">
+                Once created, no one can modify or replace the uploaded file content or its records.
+              </p>
+            </div>
+          )}
 
           <div className="sv2-modal-footer">
             <button type="button" onClick={onClose} className="sv2-btn sv2-btn-outline">Cancel</button>
             <button type="submit" disabled={loading} className="sv2-btn sv2-btn-primary">
-              {loading ? "Uploading & Locking..." : "Create Campaign"}
+              {loading ? "Saving..." : isEdit ? "Save Campaign Settings" : "Create Campaign"}
             </button>
           </div>
         </form>

@@ -9,6 +9,9 @@ import {
   getClientCampaigns,
   getLastCampaignSettings,
   createClientCampaign,
+  updateClientCampaign,
+  getStaticCampaignSetting,
+  saveStaticCampaignSetting,
   getCampaignDetails,
   assignCampaignRecords,
   getV2Agents,
@@ -36,6 +39,8 @@ router.patch("/supervisor/clients/:clientId/caller-ids", authenticate, requireRo
 
 router.get("/supervisor/clients/:clientId/campaigns", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getClientCampaigns);
 router.get("/supervisor/clients/:clientId/campaigns/last-settings", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getLastCampaignSettings);
+router.get("/supervisor/campaign-static-setting", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getStaticCampaignSetting);
+router.post("/supervisor/campaign-static-setting", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), saveStaticCampaignSetting);
 router.post(
   "/supervisor/clients/:clientId/campaigns",
   authenticate,
@@ -43,6 +48,7 @@ router.post(
   upload.single("file"),
   createClientCampaign
 );
+router.patch("/supervisor/campaigns/:campaignId", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), updateClientCampaign);
 
 router.get("/supervisor/campaigns/:campaignId", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getCampaignDetails);
 router.post("/supervisor/campaigns/:campaignId/assign", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), assignCampaignRecords);

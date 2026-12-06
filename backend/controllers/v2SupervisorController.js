@@ -507,6 +507,173 @@ export const createClientCampaign = async (req, res) => {
   }
 };
 
+export const updateClientCampaign = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { campaignId } = req.params;
+    const name = (req.body.name || "").trim();
+    const category = (req.body.category || "").trim().toUpperCase();
+    const workingDays = parseJsonField(req.body.workingDays, []);
+    const ringTimeSeconds = req.body.ringTimeSeconds ? Number(req.body.ringTimeSeconds) : null;
+    const ratio = req.body.ratio ? String(req.body.ratio) : "";
+    const autoDisposeWrapupTime =
+      req.body.autoDisposeWrapupTime !== undefined && req.body.autoDisposeWrapupTime !== ""
+        ? Number(req.body.autoDisposeWrapupTime)
+        : null;
+    const callerIds = parseJsonField(req.body.callerIds, []);
+    const enableAutochurn = req.body.enableAutochurn === true || req.body.enableAutochurn === "true";
+    const enableIntensity = req.body.enableIntensity === true || req.body.enableIntensity === "true";
+
+    if (!name) return res.status(400).json({ success: false, message: "Campaign Name is required." });
+    if (!["PREDICTIVE", "MANUAL", "INBOUND"].includes(category)) {
+      return res.status(400).json({ success: false, message: "Valid Campaign Type is required." });
+    }
+    if (!Array.isArray(workingDays) || workingDays.length === 0) {
+      return res.status(400).json({ success: false, message: "Please select at least one Working Day." });
+    }
+
+    let updated = null;
+    if (db.isPgActive()) {
+      const result = await db.query(
+        `UPDATE v2_campaigns SET
+          name = $1,
+          category = $2,
+          working_days = $3::jsonb,
+          ring_time_seconds = $4,
+          ratio = $5,
+          auto_dispose_wrapup_time = $6,
+          caller_ids = $7::jsonb,
+          enable_autochurn = $8,
+          enable_intensity = $9
+        WHERE id = $10
+        RETURNING *`,
+        [
+          name, category, JSON.stringify(workingDays), ringTimeSeconds,
+          ratio, autoDisposeWrapupTime, JSON.stringify(callerIds),
+          enableAutochurn, enableIntensity, campaignId
+        ]
+      );
+      if (result.rows.length === 0) {
+        return res.status(404).json({ success: false, message: "Campaign not found." });
+      }
+      const raw = result.rows[0];
+      updated = {
+        ...raw,
+        working_days: parseJsonField(raw.working_days, []),
+        caller_ids: parseJsonField(raw.caller_ids, []),
+        file_columns: parseJsonField(raw.file_columns, [])
+      };
+    }
+
+    const idx = memoryStore.v2_campaigns.findIndex((c) => c.id === campaignId);
+    if (idx !== -1) {
+      memoryStore.v2_campaigns[idx] = {
+        ...memoryStore.v2_campaigns[idx],
+        name,
+        category,
+        working_days: workingDays,
+        ring_time_seconds: ringTimeSeconds,
+        ratio,
+        auto_dispose_wrapup_time: autoDisposeWrapupTime,
+        caller_ids: callerIds,
+        enable_autochurn: enableAutochurn,
+        enable_intensity: enableIntensity
+      };
+      if (!updated) updated = memoryStore.v2_campaigns[idx];
+    }
+
+    if (!updated) {
+      return res.status(404).json({ success: false, message: "Campaign not found." });
+    }
+
+    cacheService.delPattern("v2:*");
+    return res.status(200).json({
+      success: true,
+      message: "Campaign settings updated (uploaded file remains locked).",
+      data: updated
+    });
+  } catch (err) {
+    console.error("V2 updateClientCampaign error:", err);
+    return res.status(500).json({ success: false, message: "Failed to update campaign." });
+  }
+};
+
+export const getStaticCampaignSetting = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const supervisorId = req.user?.id || "usr_supervisor";
+    let setting = null;
+
+    if (db.isPgActive()) {
+      const result = await db.query(
+        `SELECT static_campaign_setting FROM v2_supervisor_settings WHERE supervisor_id = $1`,
+        [supervisorId]
+      );
+      if (result.rows.length > 0) {
+        setting = parseJsonField(result.rows[0].static_campaign_setting, null);
+      }
+    } else {
+      setting = memoryStore.v2_supervisor_settings?.[supervisorId] || null;
+    }
+
+    if (!setting || !setting.category) {
+      return res.status(404).json({
+        success: false,
+        message: "No static campaign setting saved yet. Configure fields and click 'Save as Static Setting'."
+      });
+    }
+
+    return res.status(200).json({ success: true, data: setting });
+  } catch (err) {
+    console.error("V2 getStaticCampaignSetting error:", err);
+    return res.status(500).json({ success: false, message: "Failed to load static campaign setting." });
+  }
+};
+
+export const saveStaticCampaignSetting = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const supervisorId = req.user?.id || "usr_supervisor";
+    const setting = {
+      category: (req.body.category || "").trim().toUpperCase(),
+      workingDays: Array.isArray(req.body.workingDays) ? req.body.workingDays : ["MON", "TUE", "WED", "THU", "FRI", "SAT"],
+      ringTimeSeconds: req.body.ringTimeSeconds != null ? String(req.body.ringTimeSeconds) : "30",
+      ratio: req.body.ratio != null ? String(req.body.ratio) : "",
+      autoDisposeWrapupTime: req.body.autoDisposeWrapupTime != null ? String(req.body.autoDisposeWrapupTime) : "15",
+      callerIds: Array.isArray(req.body.callerIds) ? req.body.callerIds : [],
+      enableAutochurn: Boolean(req.body.enableAutochurn),
+      enableIntensity: Boolean(req.body.enableIntensity)
+    };
+
+    if (!["PREDICTIVE", "MANUAL", "INBOUND"].includes(setting.category)) {
+      return res.status(400).json({ success: false, message: "Select a valid Campaign Type before saving static setting." });
+    }
+
+    if (db.isPgActive()) {
+      await db.query(
+        `INSERT INTO v2_supervisor_settings (supervisor_id, static_campaign_setting, updated_at)
+         VALUES ($1, $2::jsonb, CURRENT_TIMESTAMP)
+         ON CONFLICT (supervisor_id) DO UPDATE SET
+           static_campaign_setting = EXCLUDED.static_campaign_setting,
+           updated_at = CURRENT_TIMESTAMP`,
+        [supervisorId, JSON.stringify(setting)]
+      );
+    }
+
+    if (!memoryStore.v2_supervisor_settings) memoryStore.v2_supervisor_settings = {};
+    memoryStore.v2_supervisor_settings[supervisorId] = setting;
+
+    return res.status(200).json({
+      success: true,
+      message: "Static campaign setting saved in database.",
+      data: setting
+    });
+  } catch (err) {
+    console.error("V2 saveStaticCampaignSetting error:", err);
+    return res.status(500).json({ success: false, message: "Failed to save static campaign setting." });
+  }
+};
+
 // ── 4. CAMPAIGN DETAILS & RECORD/COLUMN ASSIGNMENT ─────────────────────────
 export const getCampaignDetails = async (req, res) => {
   try {

@@ -113,11 +113,6 @@ export const getAssignedCases = async (req, res) => {
 
     let cases = (memoryStore.loan_cases || []).filter(c => c.assigned_to_id === userId);
 
-    // Fallback for demo if agent has 0 cases
-    if (cases.length === 0) {
-      cases = (memoryStore.loan_cases || []).slice(0, 42);
-    }
-
     if (status && status !== "ALL") {
       cases = cases.filter(c => c.status === status);
     }
@@ -337,31 +332,11 @@ export const recordPaymentClaim = async (req, res) => {
 export const getEmployeeFollowups = async (req, res) => {
   try {
     const userId = req.user?.id || "usr_caller_1";
-    const followups = (memoryStore.followups || []).filter(f => f.assigned_to === userId || !f.assigned_to);
+    const followups = (memoryStore.followups || []).filter(f => f.assigned_to === userId);
 
     return res.status(200).json({
       success: true,
-      data: followups.length > 0 ? followups : [
-        {
-          id: "fol_01",
-          case_number: "CASE-2026-0012",
-          borrower_name: "Amit Deshmukh",
-          type: "PTP_PROMISE",
-          target_amount: 15000,
-          due_date: new Date(Date.now() + 86400000).toISOString().split("T")[0],
-          status: "PENDING",
-          remarks: "Confirmed payment commitment via Google Pay"
-        },
-        {
-          id: "fol_02",
-          case_number: "CASE-2026-0045",
-          borrower_name: "Pooja Hegde",
-          type: "CALLBACK",
-          due_date: new Date(Date.now() + 7200000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          status: "PENDING",
-          remarks: "Requested evening callback after 6:00 PM"
-        }
-      ]
+      data: followups
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -393,8 +368,7 @@ export const getFieldVisits = async (req, res) => {
     const agentId = req.user?.id;
     let visits = (memoryStore.field_visits || []);
     if (req.user?.role === "FIELD_AGENT" && agentId) {
-      const filtered = visits.filter(v => v.field_agent_id === agentId);
-      if (filtered.length > 0) visits = filtered;
+      visits = visits.filter(v => v.field_agent_id === agentId);
     }
 
     const enriched = visits.map(v => {

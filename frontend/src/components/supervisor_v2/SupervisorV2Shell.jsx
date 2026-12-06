@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import api from "../../services/api";
 import ThemeToggle from "../ThemeToggle";
+import AgentPresenceDialerWidget from "../common/AgentPresenceDialerWidget";
+import { verifyHeadsetHardware } from "../../services/headsetDetector";
 import "./SupervisorV2.css";
 import {
   UserPlus,
@@ -17,7 +19,8 @@ import {
   LogOut,
   CheckSquare,
   Square,
-  Send
+  Send,
+  Edit3
 } from "lucide-react";
 import {
   CreateAgentModal,
@@ -51,17 +54,39 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const [showAddWork, setShowAddWork] = useState(false);
   const [showAddClient, setShowAddClient] = useState(false);
   const [showCreateCampaign, setShowCreateCampaign] = useState(false);
+  const [editingCampaign, setEditingCampaign] = useState(null);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState(null);
   const [presenceOnline, setPresenceOnline] = useState(false);
+  const [presenceStatus, setPresenceStatus] = useState("OFFLINE");
+  const [activeBreakType, setActiveBreakType] = useState(null);
+  const [breakSeconds, setBreakSeconds] = useState(0);
+  const [isHeadsetConnected, setIsHeadsetConnected] = useState(false);
+  const [isDialerWidgetOpen, setIsDialerWidgetOpen] = useState(false);
 
-  const togglePresence = async () => {
-    const next = !presenceOnline;
-    setPresenceOnline(next);
-    try {
-      await api.post("/employee/presence", { status: next ? "ONLINE" : "OFFLINE" });
-    } catch {
-      // Keep UI presence responsive
+  const updatePresenceStatus = (status) => {
+    setPresenceStatus(status);
+    setPresenceOnline(status === "ONLINE");
+  };
+
+  const togglePresenceOnline = async (val) => {
+    if (val) {
+      const check = await verifyHeadsetHardware();
+      if (!check.connected || !check.isExternalHeadset) {
+        setIsHeadsetConnected(false);
+        setIsDialerWidgetOpen(true);
+        notify("Please connect an external headset to go ONLINE.", "error");
+        return;
+      }
+      setIsHeadsetConnected(true);
+      setPresenceOnline(true);
+      setPresenceStatus("ONLINE");
+      api.post("/employee/presence", { status: "ONLINE" }).catch(() => {});
+    } else {
+      setPresenceOnline(false);
+      setPresenceStatus("OFFLINE");
+      setActiveBreakType(null);
+      api.post("/employee/presence", { status: "OFFLINE" }).catch(() => {});
     }
   };
 
@@ -328,6 +353,20 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     }
   };
 
+  const handleUpdateCampaign = async (payload) => {
+    try {
+      setLoading(true);
+      const res = await api.patch(`/v2/supervisor/campaigns/${payload.id}`, payload);
+      setEditingCampaign(null);
+      notify(res?.message || "Campaign settings updated.");
+      await openClient(selectedClient);
+    } catch (err) {
+      notify(err.message || "Failed to update campaign", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleCreateAgent = async (payload) => {
     try {
       setLoading(true);
@@ -398,12 +437,12 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
           <button
             type="button"
-            onClick={togglePresence}
+            onClick={() => togglePresenceOnline(!presenceOnline)}
             className={`sv2-presence-btn ${presenceOnline ? "sv2-presence-online" : "sv2-presence-offline"}`}
-            title="Toggle Online / Offline status"
+            title="Headset-verified Online / Offline status"
           >
             <span className="sv2-presence-dot" />
-            <span>{presenceOnline ? "ONLINE" : "OFFLINE"}</span>
+            <span>{presenceStatus}</span>
           </button>
 
           <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
@@ -649,12 +688,23 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                         <p className="m-0"><strong>Progress:</strong> {cmp.proceeded_records || 0} proceeded • {cmp.assigned_records || 0} assigned</p>
                       </div>
 
-                      <button
-                        onClick={() => openCampaign(cmp)}
-                        className="sv2-btn sv2-btn-success w-full"
-                      >
-                        Select Agents &amp; Assign Records
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => openCampaign(cmp)}
+                          className="sv2-btn sv2-btn-success flex-1"
+                        >
+                          Select Agents &amp; Assign Records
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCampaign(cmp)}
+                          className="sv2-btn sv2-btn-outline"
+                          title="Edit Campaign Settings"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -703,13 +753,21 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                   <div className="sv2-agent-grid">
                     {agents.map((ag) => {
                       const active = selectedAgentId === ag.id;
+                      const isAssigned = campaignAssignments.some((a) => a.agent_id === ag.id);
                       return (
                         <button
                           key={ag.id}
                           onClick={() => handleSelectAgentForCampaign(ag.id)}
                           className={`sv2-agent-chip ${active ? "sv2-agent-chip-active" : ""}`}
                         >
-                          <div className="sv2-agent-name">{ag.name}</div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="sv2-agent-name">{ag.name}</span>
+                            {isAssigned && (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300">
+                                Assigned
+                              </span>
+                            )}
+                          </div>
                           <div className={`sv2-agent-meta ${active ? "sv2-agent-meta-active" : ""}`}>
                             {ag.agent_code || ag.email} • {ag.role === "FIELD_AGENT" || ag.channel === "FIELD" ? "Field Agent" : "Telecaller"}
                           </div>
@@ -728,12 +786,28 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       <h3 className="text-sm font-bold text-foreground m-0">
                         2. Tick Columns (Shown to Telecaller) &amp; Select Records
                       </h3>
-                      <p className="text-xs text-muted-foreground mt-1 mb-0">
-                        Selected Columns: {selectedColumns.length}/{(selectedCampaign.file_columns || []).length} • Selected Records: {selectedRecordIds.length}/{campaignRecords.length}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2 mt-2">
+                        <span className="sv2-pill-completed">
+                          Columns: {selectedColumns.length}/{(selectedCampaign.file_columns || []).length}
+                        </span>
+                        <span className="sv2-pill-channel">
+                          Records: {selectedRecordIds.length}/{campaignRecords.length}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allCols = selectedCampaign.file_columns || [];
+                          setSelectedColumns(selectedColumns.length === allCols.length ? [] : allCols);
+                        }}
+                        className="sv2-btn sv2-btn-outline"
+                      >
+                        {selectedColumns.length === (selectedCampaign.file_columns || []).length ? "Unselect All Columns" : "Select All Columns"}
+                      </button>
+
                       <button
                         type="button"
                         onClick={toggleSelectAllRecords}
@@ -951,6 +1025,32 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           loading={loading}
         />
       )}
+      {editingCampaign && (
+        <CreateCampaignV2Modal
+          client={selectedClient}
+          editingCampaign={editingCampaign}
+          onClose={() => setEditingCampaign(null)}
+          onSubmit={handleUpdateCampaign}
+          onAddCallerId={handleAddCallerId}
+          loading={loading}
+        />
+      )}
+
+      {/* Bottom-Right Headset & Presence Dialer Widget */}
+      <AgentPresenceDialerWidget
+        presenceStatus={presenceStatus}
+        setPresenceStatus={updatePresenceStatus}
+        activeBreakType={activeBreakType}
+        setActiveBreakType={setActiveBreakType}
+        breakSeconds={breakSeconds}
+        setBreakSeconds={setBreakSeconds}
+        isHeadsetConnected={isHeadsetConnected}
+        setIsHeadsetConnected={setIsHeadsetConnected}
+        user={user}
+        isOpen={isDialerWidgetOpen}
+        setIsOpen={setIsDialerWidgetOpen}
+        onPresenceChange={updatePresenceStatus}
+      />
     </div>
   );
 }

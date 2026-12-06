@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Lock, Mail, ArrowRight, Shield, AlertCircle, CheckCircle2, KeyRound, Sparkles } from "lucide-react";
+import { Lock, Mail, ArrowRight, Shield, AlertCircle, CheckCircle2, KeyRound } from "lucide-react";
 import api from "../services/api";
 
 export default function LoginModal({
@@ -82,12 +82,6 @@ export default function LoginModal({
     } finally {
       setForgotLoading(false);
     }
-  };
-
-  const fillCredentials = (id, pwd) => {
-    setIdentifier(id);
-    setPassword(pwd);
-    setErrorMsg("");
   };
 
   return (
@@ -251,48 +245,6 @@ export default function LoginModal({
                 )}
               </button>
             </form>
-
-            {/* Quick Demo Credentials */}
-            <div style={{ marginTop: "18px", paddingTop: "14px", borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "5px", marginBottom: "8px", fontSize: "11px", color: "#94a3b8", fontWeight: 600 }}>
-                <Sparkles size={13} className="text-indigo-400" />
-                <span>Quick Demo Accounts:</span>
-              </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-                <button
-                  type="button"
-                  onClick={() => fillCredentials("PM-SUP-0001", "Admin@123")}
-                  style={{
-                    fontSize: "11px",
-                    padding: "4px 8px",
-                    borderRadius: "6px",
-                    background: "rgba(16, 185, 129, 0.12)",
-                    border: "1px solid rgba(16, 185, 129, 0.3)",
-                    color: "#a7f3d0",
-                    cursor: "pointer"
-                  }}
-                  title="Supervisor - Onkar Holkar"
-                >
-                  Supervisor (Onkar)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillCredentials("PM-ADM-0001", "Admin@123")}
-                  style={{
-                    fontSize: "11px",
-                    padding: "4px 8px",
-                    borderRadius: "6px",
-                    background: "rgba(99, 102, 241, 0.12)",
-                    border: "1px solid rgba(99, 102, 241, 0.3)",
-                    color: "#c7d2fe",
-                    cursor: "pointer"
-                  }}
-                  title="Admin - Bhushan Gaikwad"
-                >
-                  Admin (Bhushan)
-                </button>
-              </div>
-            </div>
 
             <p style={{
               display: "flex",
