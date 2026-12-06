@@ -1042,9 +1042,18 @@ export const getTelecallerAssignments = async (req, res) => {
       }
 
       const asnRes = await db.query(
-        `SELECT a.*, cmp.name AS campaign_name, cmp.category AS campaign_type, cmp.file_name
+        `SELECT a.*,
+          cmp.name AS campaign_name,
+          cmp.category AS campaign_type,
+          cmp.file_name,
+          cmp.work_id,
+          cmp.client_id,
+          w.name AS work_name,
+          cli.name AS client_name
          FROM v2_agent_assignments a
          JOIN v2_campaigns cmp ON cmp.id = a.campaign_id
+         LEFT JOIN v2_works w ON w.id = cmp.work_id
+         LEFT JOIN v2_work_clients cli ON cli.id = cmp.client_id
          WHERE a.agent_id = $1
          ORDER BY a.assigned_at DESC`,
         [agent.id]
@@ -1079,6 +1088,10 @@ export const getTelecallerAssignments = async (req, res) => {
         }
         assignments.push({
           assignment_id: a.id,
+          work_id: a.work_id,
+          work_name: a.work_name || "Work",
+          client_id: a.client_id,
+          client_name: a.client_name || "Client",
           campaign_id: a.campaign_id,
           campaign_name: a.campaign_name,
           campaign_type: a.campaign_type,
@@ -1096,6 +1109,8 @@ export const getTelecallerAssignments = async (req, res) => {
       const asnList = memoryStore.v2_agent_assignments.filter((a) => a.agent_id === agent.id);
       assignments = asnList.map((a) => {
         const cmp = memoryStore.v2_campaigns.find((c) => c.id === a.campaign_id);
+        const work = cmp ? memoryStore.v2_works.find((w) => w.id === cmp.work_id) : null;
+        const client = cmp ? memoryStore.v2_work_clients.find((c) => c.id === cmp.client_id) : null;
         const recSet = new Set(a.record_ids || []);
         const recs = memoryStore.v2_campaign_records
           .filter((r) => r.campaign_id === a.campaign_id && recSet.has(r.id))
@@ -1115,6 +1130,10 @@ export const getTelecallerAssignments = async (req, res) => {
           });
         return {
           assignment_id: a.id,
+          work_id: cmp?.work_id || "work_default",
+          work_name: work?.name || "Work",
+          client_id: cmp?.client_id || "client_default",
+          client_name: client?.name || "Client",
           campaign_id: a.campaign_id,
           campaign_name: cmp?.name || "Campaign",
           campaign_type: cmp?.category || "CALL",
