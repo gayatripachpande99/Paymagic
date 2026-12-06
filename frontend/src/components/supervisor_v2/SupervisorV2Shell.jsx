@@ -425,11 +425,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
             </span>
           </div>
 
-          {historyWorks.length === 0 ? (
-            <div className="p-4 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
-              No fully proceeded works yet. Works stay out of History until all cases are proceeded.
-            </div>
-          ) : (
+          {historyWorks.length > 0 && (
             <div className="space-y-2">
               {historyWorks.map((hw) => (
                 <button
@@ -654,20 +650,20 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           {/* VIEW 4: CAMPAIGN AGENTS + IMMUTABLE RECORDS + COLUMN TICK MARKS */}
           {view === "campaign_assign" && selectedCampaign && (
             <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <button onClick={() => openClient(selectedClient)} className="p-2 rounded-xl border border-border hover:bg-muted">
+              <div className="sv2-page-header">
+                <div className="sv2-header-left">
+                  <button onClick={() => openClient(selectedClient)} className="sv2-back-btn">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
-                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+                    <p className="sv2-breadcrumb">
                       {selectedWork?.name} / {selectedClient?.name} / {selectedCampaign.name}
                     </p>
-                    <h1 className="text-xl font-bold text-foreground">Assign Campaign Records & Columns</h1>
+                    <h1 className="sv2-page-title">Assign Campaign Records &amp; Columns</h1>
                   </div>
                 </div>
 
-                <div className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold flex items-center gap-1.5">
+                <div className="sv2-lock-pill">
                   <Lock className="w-3.5 h-3.5" />
                   <span>{selectedCampaign.file_name} (Locked • Read-Only)</span>
                 </div>
@@ -675,26 +671,32 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
               {/* Agent Selector */}
               <div className="sv2-card p-5 space-y-3">
-                <h3 className="text-sm font-bold text-foreground">1. Select an Agent</h3>
+                <h3 className="text-sm font-bold text-foreground m-0">1. Select an Agent</h3>
                 {agents.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No agents created yet. Click "Create Agent" in the top navbar.</p>
+                  <div className="sv2-agent-empty">
+                    <span className="text-xs text-muted-foreground">No agents created yet.</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowCreateAgent(true)}
+                      className="sv2-btn sv2-btn-primary"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>Create Telecaller Agent</span>
+                    </button>
+                  </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2.5">
+                  <div className="sv2-agent-grid">
                     {agents.map((ag) => {
                       const active = selectedAgentId === ag.id;
                       return (
                         <button
                           key={ag.id}
                           onClick={() => handleSelectAgentForCampaign(ag.id)}
-                          className={`px-4 py-2.5 rounded-xl border text-left transition cursor-pointer ${
-                            active
-                              ? "bg-blue-600 border-blue-500 text-white"
-                              : "bg-background border-border hover:border-blue-500/40 text-foreground"
-                          }`}
+                          className={`sv2-agent-chip ${active ? "sv2-agent-chip-active" : ""}`}
                         >
                           <div className="text-xs font-bold">{ag.name}</div>
-                          <div className={`text-[10px] ${active ? "text-blue-100" : "text-muted-foreground"}`}>
-                            {ag.email} • {ag.mobile}
+                          <div className={`text-[10px] mt-0.5 ${active ? "text-blue-100" : "text-muted-foreground"}`}>
+                            {ag.agent_code || ag.email} • {ag.role === "FIELD_AGENT" || ag.channel === "FIELD" ? "Field Agent" : "Telecaller"}
                           </div>
                         </button>
                       );
@@ -706,12 +708,12 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               {/* Records & Column Tick-Marks */}
               {selectedAgentId && (
                 <div className="sv2-card p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="sv2-assign-toolbar">
                     <div>
-                      <h3 className="text-sm font-bold text-foreground">
-                        2. Tick Columns (Shown to Telecaller) & Select Records
+                      <h3 className="text-sm font-bold text-foreground m-0">
+                        2. Tick Columns (Shown to Telecaller) &amp; Select Records
                       </h3>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground mt-1 mb-0">
                         Selected Columns: {selectedColumns.length}/{(selectedCampaign.file_columns || []).length} • Selected Records: {selectedRecordIds.length}/{campaignRecords.length}
                       </p>
                     </div>
@@ -720,7 +722,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       <button
                         type="button"
                         onClick={toggleSelectAllRecords}
-                        className="px-3.5 py-2 rounded-xl bg-background border border-border hover:bg-muted text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        className="sv2-btn sv2-btn-outline"
                       >
                         {allRecordsSelected ? <CheckSquare className="w-4 h-4 text-blue-400" /> : <Square className="w-4 h-4" />}
                         <span>{allRecordsSelected ? "Unselect All Records" : "Select All Records"}</span>
@@ -730,7 +732,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                         type="button"
                         disabled={loading}
                         onClick={handleAssignRecords}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        className="sv2-btn sv2-btn-success"
                       >
                         <Send className="w-3.5 h-3.5" />
                         <span>{loading ? "Assigning..." : "Assign to Agent"}</span>

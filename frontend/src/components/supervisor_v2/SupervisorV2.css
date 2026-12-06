@@ -634,6 +634,18 @@
   color: #10b981;
 }
 
+.sv2-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .sv2-toggle-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .sv2-toggle-card {
   display: flex;
   align-items: center;
@@ -642,6 +654,43 @@
   border-radius: 12px;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-main);
+}
+
+.sv2-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 68px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1.5px solid #000000;
+  color: #000000;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.sv2-toggle-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.25);
+}
+
+.sv2-toggle-btn-on {
+  background-color: #34d399;
+}
+
+.sv2-toggle-btn-off {
+  background-color: #e2e8f0;
+}
+
+.sv2-toggle-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #000000;
 }
 
 .sv2-upload-box {
@@ -743,4 +792,54 @@
   background: rgba(59, 130, 246, 0.12);
   color: #60a5fa;
   border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+/* ── Campaign Assign Page: Agent Selector & Toolbar ── */
+.sv2-agent-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sv2-agent-chip {
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-main);
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sv2-agent-chip:hover {
+  border-color: rgba(59, 130, 246, 0.55);
+  transform: translateY(-1px);
+}
+
+.sv2-agent-chip-active {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  border-color: #3b82f6;
+  color: #ffffff;
+  box-shadow: 0 6px 16px -4px rgba(37, 99, 235, 0.45);
+}
+
+.sv2-agent-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1.5px dashed color-mix(in srgb, var(--border-main) 65%, #3b82f6);
+  background-color: color-mix(in srgb, var(--muted-bg-main) 50%, transparent);
+}
+
+.sv2-assign-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }

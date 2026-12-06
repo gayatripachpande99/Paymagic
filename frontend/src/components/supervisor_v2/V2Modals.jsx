@@ -425,16 +425,16 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
           )}
 
           {form.category === "PREDICTIVE" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sv2-toggle-grid">
               <div className="sv2-toggle-card">
                 <span className="text-xs font-semibold text-foreground">Enable Autochurn</span>
                 <button
                   type="button"
                   onClick={() => setForm({ ...form, enableAutochurn: !form.enableAutochurn })}
-                  style={{ border: "1.5px solid #000000", color: "#000000", backgroundColor: form.enableAutochurn ? "#34d399" : "#e2e8f0" }}
-                  className="px-3.5 py-1 rounded-full text-[11px] font-bold cursor-pointer"
+                  className={`sv2-toggle-btn ${form.enableAutochurn ? "sv2-toggle-btn-on" : "sv2-toggle-btn-off"}`}
                 >
-                  {form.enableAutochurn ? "ON" : "OFF"}
+                  <span className="sv2-toggle-dot" />
+                  <span>{form.enableAutochurn ? "ON" : "OFF"}</span>
                 </button>
               </div>
               <div className="sv2-toggle-card">
@@ -442,10 +442,10 @@ export function CreateCampaignV2Modal({ client, onClose, onSubmit, onAddCallerId
                 <button
                   type="button"
                   onClick={() => setForm({ ...form, enableIntensity: !form.enableIntensity })}
-                  style={{ border: "1.5px solid #000000", color: "#000000", backgroundColor: form.enableIntensity ? "#34d399" : "#e2e8f0" }}
-                  className="px-3.5 py-1 rounded-full text-[11px] font-bold cursor-pointer"
+                  className={`sv2-toggle-btn ${form.enableIntensity ? "sv2-toggle-btn-on" : "sv2-toggle-btn-off"}`}
                 >
-                  {form.enableIntensity ? "ON" : "OFF"}
+                  <span className="sv2-toggle-dot" />
+                  <span>{form.enableIntensity ? "ON" : "OFF"}</span>
                 </button>
               </div>
             </div>
