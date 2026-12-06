@@ -41,12 +41,12 @@ export const createSeedData = async () => {
       id: "usr_supervisor",
       employee_id: "PM-SUP-0001",
       email: "supervisor@paymagic.in",
-      password_hash: employeePasswordHash,
-      full_name: "Aarav Mehta",
-      phone: "+91 9876543210",
+      password_hash: adminPasswordHash,
+      full_name: "Onkar Holkar",
+      phone: "+91 9900112233",
       role: "SUPERVISOR",
       department: "Recovery Operations",
-      designation: "Team Lead & Quality Supervisor",
+      designation: "Supervisor & Team Lead",
       is_active: true
     },
     {
@@ -628,14 +628,14 @@ export const createSeedData = async () => {
       action_type: "ASSIGNED_SUPERVISOR",
       previous_status: "Open",
       new_status: "Under Investigation",
-      notes: "Assigned to Supervisor Aarav Mehta for immediate investigation and call audio review.",
+      notes: "Assigned to Supervisor Onkar Holkar for immediate investigation and call audio review.",
       timestamp: new Date(Date.now() - 20 * 3600000).toISOString()
     },
     {
       id: "cact_003",
       complaint_id: "comp_004",
       performed_by: "usr_supervisor",
-      performed_by_name: "Aarav Mehta",
+      performed_by_name: "Onkar Holkar",
       performed_by_role: "SUPERVISOR",
       action_type: "RESOLVED",
       previous_status: "Under Investigation",
@@ -883,7 +883,7 @@ export const createSeedData = async () => {
       notes: "Weekend field collections from 3 accounts. Fully reconciled with branch receipts.",
       submitted_at: new Date(Date.now() - 28 * 3600000).toISOString(),
       status: "RECONCILED",
-      reconciled_by: "Aarav Mehta (Supervisor)",
+      reconciled_by: "Onkar Holkar (Supervisor)",
       reconciled_at: new Date(Date.now() - 25 * 3600000).toISOString(),
       supervisor_remarks: "Physical cash matches deposit slip. Reconciled."
     }
@@ -912,7 +912,7 @@ export const createSeedData = async () => {
       recording_id: "rec_call_case_0007",
       call_id: "call_case_0007",
       user_id: "usr_supervisor",
-      user_name: "Aarav Mehta",
+      user_name: "Onkar Holkar",
       user_role: "SUPERVISOR",
       employee_code: "PM-SUP-0001",
       access_type: "PLAYBACK",
@@ -1030,7 +1030,7 @@ export const createSeedData = async () => {
       recipient_type: "ROLE",
       recipient_id: "usr_supervisor",
       recipient_role: "SUPERVISOR",
-      recipient_name: "Aarav Mehta",
+      recipient_name: "Onkar Holkar",
       entity_type: "approval",
       entity_id: "CHO-20261109-515",
       metadata: {
@@ -1408,7 +1408,7 @@ export const createSeedData = async () => {
       id: "grp_bajaj_call_a",
       name: "BAJAJ CALL TEAM A",
       supervisor_id: "usr_supervisor",
-      supervisor_name: "Aarav Mehta",
+      supervisor_name: "Onkar Holkar",
       campaign_id: "camp_bajaj_predictive",
       campaign_name: "URBAN BAJAJ-NOV-2026",
       channel: "CALL",
@@ -1420,7 +1420,7 @@ export const createSeedData = async () => {
       id: "grp_field_mumbai_1",
       name: "MUMBAI FIELD TEAM 1",
       supervisor_id: "usr_supervisor",
-      supervisor_name: "Aarav Mehta",
+      supervisor_name: "Onkar Holkar",
       campaign_id: "camp_field_mumbai",
       campaign_name: "MUMBAI-FIELD-RECOVERY-PILOT",
       channel: "FIELD",
@@ -1441,7 +1441,7 @@ export const createSeedData = async () => {
       amount: 15000.00,
       payment_mode: "UPI",
       utr_number: "UPI-4102948291",
-      verified_by: "Aarav Mehta",
+      verified_by: "Onkar Holkar",
       verified_at: new Date(Date.now() - 3600000).toISOString(),
       status: "VERIFIED"
     },
@@ -1490,7 +1490,7 @@ export const createSeedData = async () => {
       eligible_agent_name: "Vikram Singh",
       status: "APPROVED_PENDING_PAYOUT",
       approval_date: "2026-11-18T11:30:00.000Z",
-      approved_by: "Aarav Mehta"
+      approved_by: "Onkar Holkar"
     }
   ];
 

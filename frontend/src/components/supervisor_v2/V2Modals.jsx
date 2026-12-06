@@ -18,6 +18,7 @@ export function CreateAgentModal({ onClose, onSubmit, loading }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [mobile, setMobile] = useState("");
+  const [role, setRole] = useState("CALLER");
   const [error, setError] = useState("");
 
   const handleSubmit = (e) => {
@@ -26,7 +27,7 @@ export function CreateAgentModal({ onClose, onSubmit, loading }) {
       setError("Agent Name, Email, and Mobile Number are required.");
       return;
     }
-    onSubmit({ name: name.trim(), email: email.trim(), mobile: mobile.trim() });
+    onSubmit({ name: name.trim(), email: email.trim(), mobile: mobile.trim(), role });
   };
 
   return (
@@ -68,6 +69,13 @@ export function CreateAgentModal({ onClose, onSubmit, loading }) {
               onChange={(e) => setMobile(e.target.value)}
               required
             />
+          </div>
+          <div className="sv2-form-group">
+            <label className="sv2-form-label">Agent Role *</label>
+            <select value={role} onChange={(e) => setRole(e.target.value)} required>
+              <option value="CALLER">Telecaller</option>
+              <option value="FIELD_AGENT">Field Agent</option>
+            </select>
           </div>
           <div className="sv2-modal-footer">
             <button type="button" onClick={onClose} className="sv2-btn sv2-btn-outline">Cancel</button>

@@ -14,7 +14,8 @@ import {
   createV2Agent,
   completeV2Agent,
   getTelecallerAssignments,
-  proceedTelecallerRecord
+  proceedTelecallerRecord,
+  changeAgentPassword
 } from "../controllers/v2SupervisorController.js";
 import { authenticate, requireRoles } from "../middleware/authMiddleware.js";
 
@@ -51,5 +52,6 @@ router.patch("/supervisor/agents/:agentId/complete", authenticate, requireRoles(
 // Telecaller V2 Routes
 router.get("/telecaller/assignments", authenticate, getTelecallerAssignments);
 router.post("/telecaller/records/:recordId/proceed", authenticate, proceedTelecallerRecord);
+router.post("/telecaller/change-password", authenticate, changeAgentPassword);
 
 export default router;

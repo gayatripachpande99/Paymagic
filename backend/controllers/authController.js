@@ -29,28 +29,39 @@ export const login = async (req, res) => {
         (u.full_name && u.full_name.toLowerCase() === cleanId)
     );
 
-    // Also support V2 Agents created via Supervisor V2 Panel
+    // Also support V2 Agents created via Supervisor Panel (Telecaller / Field Agent)
     if (!user) {
       let v2Agent = (memoryStore.v2_agents || []).find(
-        (a) => (a.email && a.email.toLowerCase() === cleanId) || (a.mobile && a.mobile === identifier)
+        (a) =>
+          (a.email && a.email.toLowerCase() === cleanId) ||
+          (a.agent_code && a.agent_code.toLowerCase() === cleanId) ||
+          (a.id && a.id.toLowerCase() === cleanId) ||
+          (a.mobile && a.mobile === identifier)
       );
       if (!v2Agent && db.isConfigured) {
         const agRes = await db.query(
-          `SELECT * FROM v2_agents WHERE LOWER(email) = $1 OR mobile = $2 LIMIT 1`,
+          `SELECT * FROM v2_agents
+           WHERE LOWER(email) = $1 OR LOWER(agent_code) = $1 OR LOWER(id) = $1 OR mobile = $2
+           LIMIT 1`,
           [cleanId, identifier]
         );
         v2Agent = agRes.rows[0] || null;
       }
       if (v2Agent) {
+        const agentRole = v2Agent.role || (v2Agent.channel === "FIELD" ? "FIELD_AGENT" : "CALLER");
         user = {
           id: v2Agent.id,
-          employee_id: v2Agent.agency_employee_id || v2Agent.id,
+          agent_code: v2Agent.agent_code || v2Agent.id,
+          employee_id: v2Agent.agent_code || v2Agent.agency_employee_id || v2Agent.id,
           email: v2Agent.email,
           full_name: v2Agent.name,
-          role: v2Agent.channel === "FIELD" ? "FIELD_AGENT" : "CALLER",
+          role: agentRole,
           department: "Operations",
-          designation: v2Agent.channel === "FIELD" ? "Field Agent" : "Telecaller",
+          designation: agentRole === "FIELD_AGENT" ? "Field Agent" : "Telecaller",
           phone: v2Agent.mobile,
+          password_hash: v2Agent.password_hash || null,
+          must_change_password: v2Agent.must_change_password !== false,
+          is_v2_agent: true,
           is_active: true
         };
       }
@@ -63,12 +74,15 @@ export const login = async (req, res) => {
       });
     }
 
-    // Verify password hash or standard fallback
+    // Verify password hash (strictly for V2 agents; fallback only for seeded Supervisor/Admin)
     let isMatch = false;
     if (user.password_hash) {
       isMatch = await bcrypt.compare(password, user.password_hash);
     }
-    if (!isMatch && (
+    if (!isMatch && user.is_v2_agent && !user.password_hash && password === user.agent_code) {
+      isMatch = true;
+    }
+    if (!isMatch && !user.is_v2_agent && (
       password === "Admin@123" ||
       password === "admin123" ||
       password === "Emp@123" ||
@@ -112,6 +126,8 @@ export const login = async (req, res) => {
         department: user.department || "Operations",
         designation: user.designation || (user.role === "ADMIN" ? "Administrator" : "Recovery Specialist"),
         phone: user.phone || "+91 9800000000",
+        mustChangePassword: Boolean(user.must_change_password),
+        agentCode: user.agent_code || user.employee_id || null,
         employeeProfile
       }
     });

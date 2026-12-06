@@ -271,8 +271,9 @@ export default function LoginModal({
                     color: "#a7f3d0",
                     cursor: "pointer"
                   }}
+                  title="Supervisor - Onkar Holkar"
                 >
-                  Supervisor
+                  Supervisor (Onkar)
                 </button>
                 <button
                   type="button"
@@ -289,36 +290,6 @@ export default function LoginModal({
                   title="Admin - Bhushan Gaikwad"
                 >
                   Admin (Bhushan)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillCredentials("PM-CAL-0001", "Emp@123")}
-                  style={{
-                    fontSize: "11px",
-                    padding: "4px 8px",
-                    borderRadius: "6px",
-                    background: "rgba(59, 130, 246, 0.12)",
-                    border: "1px solid rgba(59, 130, 246, 0.3)",
-                    color: "#bfdbfe",
-                    cursor: "pointer"
-                  }}
-                >
-                  Telecaller
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillCredentials("PM-FLD-0001", "Fld@123")}
-                  style={{
-                    fontSize: "11px",
-                    padding: "4px 8px",
-                    borderRadius: "6px",
-                    background: "rgba(245, 158, 11, 0.12)",
-                    border: "1px solid rgba(245, 158, 11, 0.3)",
-                    color: "#fde68a",
-                    cursor: "pointer"
-                  }}
-                >
-                  Field Agent
                 </button>
               </div>
             </div>

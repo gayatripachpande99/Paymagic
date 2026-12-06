@@ -20,18 +20,10 @@ const DEFAULT_ADMIN_USER = {
 
 const DEFAULT_SUPERVISOR_USER = {
   id: "usr_supervisor",
-  fullName: "Priya Talekar",
+  fullName: "Onkar Holkar",
   role: "SUPERVISOR",
   email: "supervisor@paymagic.in",
   employeeId: "PM-SUP-0001"
-};
-
-const DEFAULT_EMPLOYEE_USER = {
-  id: "usr_caller_1",
-  fullName: "Rahul Sharma",
-  role: "CALLER",
-  email: "caller@paymagic.in",
-  employeeId: "PM-CAL-0001"
 };
 
 export default function App() {
@@ -68,10 +60,6 @@ export default function App() {
         if (p.startsWith("/admin")) {
           localStorage.setItem("paymagic_user", JSON.stringify(DEFAULT_ADMIN_USER));
           return DEFAULT_ADMIN_USER;
-        }
-        if (p.startsWith("/employee")) {
-          localStorage.setItem("paymagic_user", JSON.stringify(DEFAULT_EMPLOYEE_USER));
-          return DEFAULT_EMPLOYEE_USER;
         }
       }
       return null;
@@ -122,12 +110,8 @@ export default function App() {
       const path = window.location.pathname;
       if (path.startsWith("/admin") || path.startsWith("/supervisor") || path.startsWith("/employee")) {
         setAppMode("portal");
-        if (!loggedInUser) {
-          const user = path.startsWith("/supervisor")
-            ? DEFAULT_SUPERVISOR_USER
-            : path.startsWith("/admin")
-            ? DEFAULT_ADMIN_USER
-            : DEFAULT_EMPLOYEE_USER;
+        if (!loggedInUser && (path.startsWith("/supervisor") || path.startsWith("/admin"))) {
+          const user = path.startsWith("/supervisor") ? DEFAULT_SUPERVISOR_USER : DEFAULT_ADMIN_USER;
           setLoggedInUser(user);
           localStorage.setItem("paymagic_user", JSON.stringify(user));
         }
@@ -147,11 +131,9 @@ export default function App() {
   useEffect(() => {
     if (appMode === "portal" && !localStorage.getItem("paymagic_token")) {
       const p = typeof window !== "undefined" ? window.location.pathname : "";
-      const isEmployeeRoute = p.startsWith("/employee");
+      if (p.startsWith("/employee")) return;
       const isSupervisorRoute = p.startsWith("/supervisor");
-      const creds = isEmployeeRoute
-        ? { email: "caller@paymagic.in", password: "Emp@123" }
-        : isSupervisorRoute
+      const creds = isSupervisorRoute
         ? { email: "PM-SUP-0001", password: "Admin@123" }
         : { email: "admin@paymagic.in", password: "Admin@123" };
       api.post("/auth/login", creds).then((res) => {

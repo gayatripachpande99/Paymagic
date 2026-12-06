@@ -47,6 +47,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
   // Modals & status
   const [showCreateAgent, setShowCreateAgent] = useState(false);
+  const [createdAgentCreds, setCreatedAgentCreds] = useState(null);
   const [completingAgent, setCompletingAgent] = useState(null);
   const [showAddWork, setShowAddWork] = useState(false);
   const [showAddClient, setShowAddClient] = useState(false);
@@ -320,9 +321,16 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const handleCreateAgent = async (payload) => {
     try {
       setLoading(true);
-      await api.post("/v2/supervisor/agents", payload);
+      const res = await api.post("/v2/supervisor/agents", payload);
       setShowCreateAgent(false);
-      notify("Agent created! Complete full details in Agent List.");
+      const tempId = res?.data?.tempPassword || res?.data?.agent_code;
+      setCreatedAgentCreds({
+        name: res?.data?.name || payload.name,
+        email: res?.data?.email || payload.email,
+        agentCode: tempId,
+        role: res?.data?.role === "FIELD_AGENT" ? "Field Agent" : "Telecaller"
+      });
+      notify(`Agent created! Temp Password (Agent ID): ${tempId}`);
       await loadAgents();
     } catch (err) {
       notify(err.message || "Failed to create agent", "error");
@@ -444,6 +452,21 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
         {/* Main Workspace */}
         <main className="sv2-main space-y-6">
+          {createdAgentCreds && (
+            <div className="sv2-card p-4 border border-emerald-500/40 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs space-y-1">
+                <div className="font-bold text-emerald-400">
+                  {createdAgentCreds.role} Created: {createdAgentCreds.name} ({createdAgentCreds.email})
+                </div>
+                <div className="text-foreground">
+                  Agent ID &amp; Temporary Password: <span className="font-mono font-bold px-2 py-0.5 rounded bg-background border border-border">{createdAgentCreds.agentCode}</span>
+                </div>
+              </div>
+              <button type="button" onClick={() => setCreatedAgentCreds(null)} className="sv2-btn sv2-btn-outline">
+                Dismiss
+              </button>
+            </div>
+          )}
           {/* VIEW 1: WORKS DASHBOARD */}
           {view === "works" && (
             <div>
@@ -793,19 +816,20 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
           {/* VIEW 5: AGENT LIST (WITH COMPLETE BUTTON) */}
           {view === "agent_list" && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <button onClick={() => goToWorks(false)} className="p-2 rounded-xl border border-border hover:bg-muted">
+            <div>
+              <div className="sv2-page-header">
+                <div className="sv2-header-left">
+                  <button onClick={() => goToWorks(false)} className="sv2-back-btn">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
-                    <h1 className="text-xl font-bold text-foreground">Agent List</h1>
+                    <p className="sv2-breadcrumb">Directory</p>
+                    <h1 className="sv2-page-title">Agent List</h1>
                   </div>
                 </div>
                 <button
                   onClick={() => setShowCreateAgent(true)}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="sv2-btn sv2-btn-primary"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   <span>Create Agent</span>
@@ -814,48 +838,52 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
               <div className="sv2-table-wrap">
                 <table className="text-left whitespace-nowrap">
-                  <thead className="bg-muted text-muted-foreground font-semibold">
+                  <thead>
                     <tr>
-                      <th className="p-3.5">Agent Name</th>
-                      <th className="p-3.5">Email</th>
-                      <th className="p-3.5">Mobile Number</th>
-                      <th className="p-3.5">Channel</th>
-                      <th className="p-3.5">Profile Status</th>
-                      <th className="p-3.5 text-right">Action</th>
+                      <th>Agent ID</th>
+                      <th>Agent Name</th>
+                      <th>Email</th>
+                      <th>Mobile Number</th>
+                      <th>Role</th>
+                      <th>Profile Status</th>
+                      <th className="text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {agents.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-muted-foreground">
-                          No agents found. Click "Create Agent" to add one.
+                        <td colSpan={7} className="sv2-table-empty">
+                          No agents found. Click &quot;Create Agent&quot; to add one.
                         </td>
                       </tr>
                     ) : (
                       agents.map((ag) => (
-                        <tr key={ag.id} className="border-t border-border hover:bg-muted/30">
-                          <td className="p-3.5 font-bold text-foreground">{ag.name}</td>
-                          <td className="p-3.5 text-muted-foreground">{ag.email}</td>
-                          <td className="p-3.5 font-mono text-foreground">{ag.mobile}</td>
-                          <td className="p-3.5">{ag.channel || "CALL"}</td>
-                          <td className="p-3.5">
+                        <tr key={ag.id}>
+                          <td className="font-mono font-bold text-blue-400">{ag.agent_code || ag.id}</td>
+                          <td className="font-bold text-foreground">{ag.name}</td>
+                          <td className="text-muted-foreground">{ag.email}</td>
+                          <td className="font-mono text-foreground">{ag.mobile}</td>
+                          <td>
+                            <span className="sv2-pill-channel">
+                              {ag.role === "FIELD_AGENT" || ag.channel === "FIELD" ? "Field Agent" : "Telecaller"}
+                            </span>
+                          </td>
+                          <td>
                             {ag.profile_completed ? (
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 inline-flex items-center gap-1">
+                              <span className="sv2-pill-completed">
                                 <CheckCircle2 className="w-3 h-3" /> Completed
                               </span>
                             ) : (
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 inline-flex items-center gap-1">
+                              <span className="sv2-pill-incomplete">
                                 <Clock className="w-3 h-3" /> Incomplete
                               </span>
                             )}
                           </td>
-                          <td className="p-3.5 text-right">
+                          <td className="text-right">
                             <button
                               onClick={() => setCompletingAgent(ag)}
-                              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                                ag.profile_completed
-                                  ? "bg-muted hover:bg-muted/80 text-foreground"
-                                  : "bg-emerald-600 hover:bg-emerald-500 text-white"
+                              className={`sv2-btn ${
+                                ag.profile_completed ? "sv2-btn-outline" : "sv2-btn-success"
                               }`}
                             >
                               {ag.profile_completed ? "Edit Details" : "Complete"}

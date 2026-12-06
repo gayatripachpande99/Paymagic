@@ -369,10 +369,6 @@ export default function HomePage({ openLogin }) {
               <p className="founder-bio">
                 Leading the architectural vision, cloud infrastructure, and regulatory telemetry powering PayMagic.
               </p>
-              <button className="secondary-btn admin-login-shortcut" onClick={openLogin}>
-                <Lock className="w-3.5 h-3.5" />
-                <span>Admin Sign In</span>
-              </button>
             </div>
 
             <div className="founder-card">
@@ -383,10 +379,6 @@ export default function HomePage({ openLogin }) {
               <p className="founder-bio">
                 Directing strategic enterprise partnerships with top tier banks, NBFC allocators, and legal compliance.
               </p>
-              <button className="secondary-btn admin-login-shortcut" onClick={openLogin}>
-                <Lock className="w-3.5 h-3.5" />
-                <span>Admin Sign In</span>
-              </button>
             </div>
           </div>
         </div>

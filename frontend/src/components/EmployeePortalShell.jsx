@@ -120,6 +120,37 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [mustChangePassword, setMustChangePassword] = useState(Boolean(user?.mustChangePassword));
+  const [newPasswordInput, setNewPasswordInput] = useState("");
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState("");
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdError, setPwdError] = useState("");
+
+  const handleSetNewPassword = async (e) => {
+    e.preventDefault();
+    setPwdError("");
+    if (newPasswordInput.trim().length < 6) {
+      setPwdError("New password must be at least 6 characters.");
+      return;
+    }
+    if (newPasswordInput.trim() !== confirmPasswordInput.trim()) {
+      setPwdError("Passwords do not match.");
+      return;
+    }
+    try {
+      setPwdSaving(true);
+      await api.post("/v2/telecaller/change-password", { newPassword: newPasswordInput.trim() });
+      const saved = JSON.parse(localStorage.getItem("paymagic_user") || "{}");
+      saved.mustChangePassword = false;
+      localStorage.setItem("paymagic_user", JSON.stringify(saved));
+      setMustChangePassword(false);
+      setSuccessMsg("New password saved! Welcome to PayMagic.");
+    } catch (err) {
+      setPwdError(err.message || "Failed to update password.");
+    } finally {
+      setPwdSaving(false);
+    }
+  };
 
   const switchTab = (tabId) => {
     setActiveTab(tabId);
@@ -522,6 +553,73 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
         fontFamily: "Inter, sans-serif"
       }}
     >
+      {/* ── FIRST-LOGIN PASSWORD CHANGE PROMPT ── */}
+      {mustChangePassword && (
+        <div style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: 100,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "16px",
+          background: "rgba(2, 6, 23, 0.85)",
+          backdropFilter: "blur(8px)"
+        }}>
+          <div style={{
+            width: "100%",
+            maxWidth: "420px",
+            background: isLight ? "#FFFFFF" : "#051336",
+            border: isLight ? "1px solid #E2E8F0" : "1px solid rgba(255,255,255,0.12)",
+            borderRadius: "18px",
+            padding: "24px",
+            boxShadow: "0 24px 48px rgba(0,0,0,0.55)"
+          }}>
+            <h3 style={{ margin: 0, fontSize: "18px", fontWeight: 800 }}>Set New Password</h3>
+            <p style={{ margin: "6px 0 16px", fontSize: "12px", color: "#94a3b8" }}>
+              You logged in with a temporary password. Please enter a new password to continue.
+            </p>
+            {pwdError && (
+              <div style={{ padding: "10px 12px", borderRadius: "10px", background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)", color: "#f87171", fontSize: "12px", marginBottom: "12px" }}>
+                {pwdError}
+              </div>
+            )}
+            <form onSubmit={handleSetNewPassword} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <div>
+                <label style={{ display: "block", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", color: "#94a3b8", marginBottom: "6px" }}>
+                  New Password *
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", background: isLight ? "#F1F5F9" : "#09173d", border: "1px solid rgba(148,163,184,0.25)", color: isLight ? "#0F172A" : "#f8fafc", fontSize: "13px", boxSizing: "border-box" }}
+                />
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", color: "#94a3b8", marginBottom: "6px" }}>
+                  Confirm New Password *
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={confirmPasswordInput}
+                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                  style={{ width: "100%", padding: "10px 12px", borderRadius: "10px", background: isLight ? "#F1F5F9" : "#09173d", border: "1px solid rgba(148,163,184,0.25)", color: isLight ? "#0F172A" : "#f8fafc", fontSize: "13px", boxSizing: "border-box" }}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={pwdSaving}
+                style={{ marginTop: "6px", padding: "11px 16px", borderRadius: "11px", border: "none", background: "linear-gradient(135deg, #2563eb, #1d4ed8)", color: "#ffffff", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}
+              >
+                {pwdSaving ? "Saving Password..." : "Save New Password"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
       {/* ── TOPBAR ── */}
       <header style={{
         height: "60px",

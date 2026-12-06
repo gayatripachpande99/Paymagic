@@ -1,4 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
+import bcrypt from "bcryptjs";
 import * as XLSX from "xlsx";
 import db, { memoryStore } from "../config/db.js";
 
@@ -574,7 +575,8 @@ export const getV2Agents = async (req, res) => {
     } else {
       agents = memoryStore.v2_agents;
     }
-    return res.status(200).json({ success: true, data: agents });
+    const sanitized = agents.map(({ password_hash, ...rest }) => rest);
+    return res.status(200).json({ success: true, data: sanitized });
   } catch (err) {
     console.error("V2 getV2Agents error:", err);
     return res.status(500).json({ success: false, message: "Failed to load agents." });
@@ -584,7 +586,7 @@ export const getV2Agents = async (req, res) => {
 export const createV2Agent = async (req, res) => {
   try {
     ensureMemoryV2();
-    const { name, email, mobile } = req.body;
+    const { name, email, mobile, role } = req.body;
     if (!name?.trim() || !email?.trim() || !mobile?.trim()) {
       return res.status(400).json({
         success: false,
@@ -592,27 +594,52 @@ export const createV2Agent = async (req, res) => {
       });
     }
 
+    const agentRole = role === "FIELD_AGENT" ? "FIELD_AGENT" : "CALLER";
+    const channel = agentRole === "FIELD_AGENT" ? "FIELD" : "CALL";
+    const prefix = agentRole === "FIELD_AGENT" ? "FA" : "TC";
+    const agentCode = `PM-${prefix}-${uuidv4().slice(0, 6).toUpperCase()}`;
+    const tempPasswordHash = await bcrypt.hash(agentCode, 10);
+
     const agent = {
       id: `v2agt_${uuidv4()}`,
+      agent_code: agentCode,
       name: name.trim(),
       email: email.trim().toLowerCase(),
       mobile: mobile.trim(),
+      role: agentRole,
       profile_completed: false,
-      channel: "CALL",
+      channel,
+      password_hash: tempPasswordHash,
+      must_change_password: true,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };
 
     if (db.isConfigured) {
       await db.query(
-        `INSERT INTO v2_agents (id, name, email, mobile, profile_completed, channel)
-         VALUES ($1, $2, $3, $4, FALSE, 'CALL')`,
-        [agent.id, agent.name, agent.email, agent.mobile]
+        `INSERT INTO v2_agents (
+          id, agent_code, name, email, mobile, role, profile_completed, channel, password_hash, must_change_password
+        ) VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7, $8, TRUE)`,
+        [
+          agent.id,
+          agent.agent_code,
+          agent.name,
+          agent.email,
+          agent.mobile,
+          agent.role,
+          agent.channel,
+          agent.password_hash
+        ]
       );
     }
     memoryStore.v2_agents.unshift(agent);
 
-    return res.status(201).json({ success: true, message: "Agent created successfully.", data: agent });
+    const { password_hash, ...safeAgent } = agent;
+    return res.status(201).json({
+      success: true,
+      message: `Agent created. Temporary Password is Agent ID: ${agentCode}`,
+      data: { ...safeAgent, tempPassword: agentCode }
+    });
   } catch (err) {
     console.error("V2 createV2Agent error:", err);
     return res.status(500).json({ success: false, message: "Failed to create agent." });
@@ -868,5 +895,52 @@ export const proceedTelecallerRecord = async (req, res) => {
   } catch (err) {
     console.error("V2 proceedTelecallerRecord error:", err);
     return res.status(500).json({ success: false, message: "Failed to proceed record." });
+  }
+};
+
+export const changeAgentPassword = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { newPassword } = req.body;
+    if (!newPassword || String(newPassword).trim().length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 6 characters long."
+      });
+    }
+
+    const userId = req.user?.id;
+    const userEmail = (req.user?.email || "").toLowerCase();
+    const hashed = await bcrypt.hash(String(newPassword).trim(), 10);
+
+    if (db.isConfigured) {
+      const result = await db.query(
+        `UPDATE v2_agents
+         SET password_hash = $1, must_change_password = FALSE, updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2 OR LOWER(email) = $3
+         RETURNING id, agent_code, name, email, role, must_change_password`,
+        [hashed, userId, userEmail]
+      );
+      if (result.rows.length === 0) {
+        return res.status(404).json({ success: false, message: "Agent account not found." });
+      }
+    }
+
+    const idx = memoryStore.v2_agents.findIndex(
+      (a) => a.id === userId || (a.email && a.email.toLowerCase() === userEmail)
+    );
+    if (idx !== -1) {
+      memoryStore.v2_agents[idx].password_hash = hashed;
+      memoryStore.v2_agents[idx].must_change_password = false;
+      memoryStore.v2_agents[idx].updated_at = new Date().toISOString();
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Password updated successfully and saved in database."
+    });
+  } catch (err) {
+    console.error("V2 changeAgentPassword error:", err);
+    return res.status(500).json({ success: false, message: "Failed to update password." });
   }
 };

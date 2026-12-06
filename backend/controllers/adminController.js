@@ -905,7 +905,7 @@ export const verifyPayment = async (req, res) => {
         amount: Number(payment.amount),
         payment_mode: payment.payment_mode || "UPI",
         utr_number: payment.utr_number || "UTR-VERIFIED",
-        verified_by: req.user?.fullName || "Aarav Mehta",
+        verified_by: req.user?.fullName || "Onkar Holkar",
         verified_at: new Date().toISOString(),
         status: "VERIFIED"
       });
@@ -1600,7 +1600,7 @@ export const exportReport = async (req, res) => {
     const auditRecord = {
       id: `audit_rep_${uuidv4().substring(0, 8)}`,
       report_type: reportType,
-      generated_by: req.user?.fullName || "Aarav Mehta",
+      generated_by: req.user?.fullName || "Onkar Holkar",
       user_id: req.user?.id || "usr_admin",
       download_ip: req.ip || "127.0.0.1",
       timestamp: new Date().toISOString(),
