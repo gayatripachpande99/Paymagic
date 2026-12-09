@@ -79,7 +79,8 @@ export const memoryStore = {
   v2_campaigns: [],
   v2_campaign_records: [],
   v2_agents: [],
-  v2_agent_assignments: []
+  v2_agent_assignments: [],
+  v2_call_logs: []
 };
 
 export const initializeDatabase = async () => {

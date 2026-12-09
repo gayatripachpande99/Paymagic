@@ -447,7 +447,8 @@
 .sv2-modal input[type="text"],
 .sv2-modal input[type="email"],
 .sv2-modal input[type="number"],
-.sv2-modal select {
+.sv2-modal select,
+.sv2-modal textarea {
   width: 100%;
   padding: 10px 12px;
   border-radius: 8px;

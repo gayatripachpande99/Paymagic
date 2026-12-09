@@ -11,6 +11,7 @@ function ensureMemoryV2() {
   if (!memoryStore.v2_campaign_records) memoryStore.v2_campaign_records = [];
   if (!memoryStore.v2_agents) memoryStore.v2_agents = [];
   if (!memoryStore.v2_agent_assignments) memoryStore.v2_agent_assignments = [];
+  if (!memoryStore.v2_call_logs) memoryStore.v2_call_logs = [];
 }
 
 function parseJsonField(val, fallback) {
@@ -674,6 +675,120 @@ export const saveStaticCampaignSetting = async (req, res) => {
   }
 };
 
+function detectLoanNumberColumn(columns = []) {
+  if (!Array.isArray(columns)) return null;
+  const exact = columns.find((c) => /loan.*(no|num|id|acc)|^lan$|account.*no/i.test(String(c)));
+  if (exact) return exact;
+  return columns.find((c) => /loan/i.test(String(c))) || null;
+}
+
+function normalizeLoanValue(val) {
+  if (val == null) return "";
+  return String(val).trim().toUpperCase();
+}
+
+export const getCampaignViewFile = async (req, res) => {
+  try {
+    ensureMemoryV2();
+    const { campaignId } = req.params;
+    let campaign = null;
+    let currentRecords = [];
+    const existingLoanSet = new Set();
+
+    if (db.isPgActive()) {
+      const cmpRes = await db.query(`SELECT * FROM v2_campaigns WHERE id = $1`, [campaignId]);
+      if (cmpRes.rows.length === 0) {
+        return res.status(404).json({ success: false, message: "Campaign not found." });
+      }
+      const raw = cmpRes.rows[0];
+      campaign = {
+        ...raw,
+        working_days: parseJsonField(raw.working_days, []),
+        caller_ids: parseJsonField(raw.caller_ids, []),
+        file_columns: parseJsonField(raw.file_columns, [])
+      };
+
+      const recRes = await db.query(
+        `SELECT * FROM v2_campaign_records WHERE campaign_id = $1 ORDER BY row_index ASC`,
+        [campaignId]
+      );
+      currentRecords = recRes.rows.map((r) => ({
+        ...r,
+        row_data: parseJsonField(r.row_data, {})
+      }));
+
+      // Fetch records from previous campaigns in DB to filter duplicate Loan Numbers
+      const prevRes = await db.query(
+        `SELECT r.row_data, cmp.file_columns
+         FROM v2_campaign_records r
+         JOIN v2_campaigns cmp ON cmp.id = r.campaign_id
+         WHERE cmp.id <> $1 AND cmp.created_at <= $2`,
+        [campaignId, raw.created_at]
+      );
+      prevRes.rows.forEach((row) => {
+        const cols = parseJsonField(row.file_columns, []);
+        const prevLoanCol = detectLoanNumberColumn(cols);
+        const data = parseJsonField(row.row_data, {});
+        const val = prevLoanCol ? normalizeLoanValue(data[prevLoanCol]) : "";
+        if (val) existingLoanSet.add(val);
+      });
+    } else {
+      const cmpIdx = memoryStore.v2_campaigns.findIndex((c) => c.id === campaignId);
+      if (cmpIdx === -1) return res.status(404).json({ success: false, message: "Campaign not found." });
+      campaign = memoryStore.v2_campaigns[cmpIdx];
+
+      currentRecords = memoryStore.v2_campaign_records
+        .filter((r) => r.campaign_id === campaignId)
+        .sort((a, b) => a.row_index - b.row_index);
+
+      const cmpCreatedTime = new Date(campaign.created_at).getTime();
+      const prevCampaignIds = new Set(
+        memoryStore.v2_campaigns
+          .filter((c) => c.id !== campaignId && new Date(c.created_at).getTime() <= cmpCreatedTime)
+          .map((c) => c.id)
+      );
+      const cmpColsMap = new Map(
+        memoryStore.v2_campaigns.map((c) => [c.id, detectLoanNumberColumn(c.file_columns || [])])
+      );
+      memoryStore.v2_campaign_records.forEach((r) => {
+        if (prevCampaignIds.has(r.campaign_id)) {
+          const prevLoanCol = cmpColsMap.get(r.campaign_id);
+          const val = prevLoanCol ? normalizeLoanValue(r.row_data?.[prevLoanCol]) : "";
+          if (val) existingLoanSet.add(val);
+        }
+      });
+    }
+
+    const loanColumn = detectLoanNumberColumn(campaign.file_columns || []);
+    let matchedExistingCount = 0;
+    const filteredRecords = loanColumn
+      ? currentRecords.filter((rec) => {
+          const loanVal = normalizeLoanValue(rec.row_data?.[loanColumn]);
+          if (loanVal && existingLoanSet.has(loanVal)) {
+            matchedExistingCount += 1;
+            return false;
+          }
+          return true;
+        })
+      : currentRecords;
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        campaign,
+        loanColumn,
+        totalRecords: currentRecords.length,
+        matchedExistingCount,
+        newRecordsCount: filteredRecords.length,
+        records: filteredRecords
+      }
+    });
+  } catch (err) {
+    console.error("V2 getCampaignViewFile error:", err);
+    return res.status(500).json({ success: false, message: "Failed to load filtered campaign file." });
+  }
+};
+
 // ── 4. CAMPAIGN DETAILS & RECORD/COLUMN ASSIGNMENT ─────────────────────────
 export const getCampaignDetails = async (req, res) => {
   try {
@@ -1070,6 +1185,21 @@ export const getTelecallerAssignments = async (req, res) => {
              ORDER BY row_index ASC`,
             [a.campaign_id, recIds]
           );
+          let logsByRecord = new Map();
+          try {
+            const logsRes = await db.query(
+              `SELECT * FROM v2_call_logs
+               WHERE record_id = ANY($1::varchar[])
+               ORDER BY created_at DESC`,
+              [recIds]
+            );
+            logsRes.rows.forEach((l) => {
+              if (!logsByRecord.has(l.record_id)) logsByRecord.set(l.record_id, []);
+              logsByRecord.get(l.record_id).push(l);
+            });
+          } catch {
+            // Ignore if v2_call_logs table not yet migrated
+          }
           records = recRes.rows.map((r) => {
             const fullRow = parseJsonField(r.row_data, {});
             const projected = {};
@@ -1082,7 +1212,8 @@ export const getTelecallerAssignments = async (req, res) => {
               status: r.status,
               disposition: r.disposition,
               proceeded_at: r.proceeded_at,
-              row_data: projected
+              row_data: projected,
+              call_logs: logsByRecord.get(r.id) || []
             };
           });
         }
@@ -1125,7 +1256,10 @@ export const getTelecallerAssignments = async (req, res) => {
               status: r.status,
               disposition: r.disposition,
               proceeded_at: r.proceeded_at,
-              row_data: projected
+              row_data: projected,
+              call_logs: memoryStore.v2_call_logs
+                .filter((l) => l.record_id === r.id)
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
             };
           });
         return {
@@ -1154,7 +1288,22 @@ export const proceedTelecallerRecord = async (req, res) => {
   try {
     ensureMemoryV2();
     const { recordId } = req.params;
-    const { disposition } = req.body;
+    const {
+      disposition,
+      pollType,
+      feedbackType,
+      remarks,
+      callDurationSeconds = 0,
+      customerPhone = "",
+      recordingStatus = "RECORDED"
+    } = req.body;
+
+    const finalFeedback = (feedbackType || disposition || "Proceeded").trim();
+    const finalPoll = pollType === "NEGATIVE" ? "NEGATIVE" : "POSITIVE";
+    const agentId = req.user?.id || "usr_caller";
+
+    let updatedRecord = null;
+    let savedLog = null;
 
     if (db.isPgActive()) {
       const result = await db.query(
@@ -1162,22 +1311,64 @@ export const proceedTelecallerRecord = async (req, res) => {
          SET status = 'PROCEEDED', proceeded_at = CURRENT_TIMESTAMP, disposition = $1
          WHERE id = $2
          RETURNING *`,
-        [disposition || "Proceeded", recordId]
+        [finalFeedback, recordId]
       );
       if (result.rows.length === 0) {
         return res.status(404).json({ success: false, message: "Record not found." });
       }
-      cacheService.delPattern("v2:*");
-      return res.status(200).json({ success: true, message: "Record marked as proceeded.", data: result.rows[0] });
+      updatedRecord = result.rows[0];
+
+      const logId = `v2call_${uuidv4()}`;
+      const logRes = await db.query(
+        `INSERT INTO v2_call_logs (
+          id, record_id, campaign_id, agent_id, customer_phone, call_duration_seconds,
+          poll_type, feedback_type, remarks, recording_status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        RETURNING *`,
+        [
+          logId,
+          recordId,
+          updatedRecord.campaign_id,
+          agentId,
+          customerPhone || null,
+          Number(callDurationSeconds) || 0,
+          finalPoll,
+          finalFeedback,
+          (remarks || "").trim() || null,
+          recordingStatus || "RECORDED"
+        ]
+      );
+      savedLog = logRes.rows[0];
+    } else {
+      const rec = memoryStore.v2_campaign_records.find((r) => r.id === recordId);
+      if (!rec) return res.status(404).json({ success: false, message: "Record not found." });
+      rec.status = "PROCEEDED";
+      rec.proceeded_at = new Date().toISOString();
+      rec.disposition = finalFeedback;
+      updatedRecord = rec;
+
+      savedLog = {
+        id: `v2call_${uuidv4()}`,
+        record_id: recordId,
+        campaign_id: rec.campaign_id,
+        agent_id: agentId,
+        customer_phone: customerPhone || null,
+        call_duration_seconds: Number(callDurationSeconds) || 0,
+        poll_type: finalPoll,
+        feedback_type: finalFeedback,
+        remarks: (remarks || "").trim() || null,
+        recording_status: recordingStatus || "RECORDED",
+        created_at: new Date().toISOString()
+      };
+      memoryStore.v2_call_logs.unshift(savedLog);
     }
 
-    const rec = memoryStore.v2_campaign_records.find((r) => r.id === recordId);
-    if (!rec) return res.status(404).json({ success: false, message: "Record not found." });
-    rec.status = "PROCEEDED";
-    rec.proceeded_at = new Date().toISOString();
-    rec.disposition = disposition || "Proceeded";
     cacheService.delPattern("v2:*");
-    return res.status(200).json({ success: true, message: "Record marked as proceeded.", data: rec });
+    return res.status(200).json({
+      success: true,
+      message: "Call feedback saved and record marked as proceeded.",
+      data: { record: updatedRecord, callLog: savedLog }
+    });
   } catch (err) {
     console.error("V2 proceedTelecallerRecord error:", err);
     return res.status(500).json({ success: false, message: "Failed to proceed record." });

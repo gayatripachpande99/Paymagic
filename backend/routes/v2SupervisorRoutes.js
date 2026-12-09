@@ -12,6 +12,7 @@ import {
   updateClientCampaign,
   getStaticCampaignSetting,
   saveStaticCampaignSetting,
+  getCampaignViewFile,
   getCampaignDetails,
   assignCampaignRecords,
   getV2Agents,
@@ -50,6 +51,7 @@ router.post(
 );
 router.patch("/supervisor/campaigns/:campaignId", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), updateClientCampaign);
 
+router.get("/supervisor/campaigns/:campaignId/view-file", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getCampaignViewFile);
 router.get("/supervisor/campaigns/:campaignId", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getCampaignDetails);
 router.post("/supervisor/campaigns/:campaignId/assign", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), assignCampaignRecords);
 

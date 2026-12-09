@@ -20,7 +20,8 @@ import {
   CheckSquare,
   Square,
   Send,
-  Edit3
+  Edit3,
+  FileSpreadsheet
 } from "lucide-react";
 import {
   CreateAgentModal,
@@ -40,6 +41,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const [selectedCampaign, setSelectedCampaign] = useState(null);
   const [campaignRecords, setCampaignRecords] = useState([]);
   const [campaignAssignments, setCampaignAssignments] = useState([]);
+  const [viewFileData, setViewFileData] = useState(null);
   const [agents, setAgents] = useState([]);
 
   // Agent assignment state inside campaign_assign
@@ -198,10 +200,36 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     }
   }, [loadAgents, pushRoute, selectedClient, selectedWork]);
 
+  const openCampaignViewFile = useCallback(async (campaignOrId, workIdOverride = null, clientIdOverride = null, skipPush = false) => {
+    const campaignId = typeof campaignOrId === "string" ? campaignOrId : campaignOrId.id;
+    try {
+      setLoading(true);
+      const res = await api.get(`/v2/supervisor/campaigns/${campaignId}/view-file`);
+      const payload = res?.data;
+      const cmp = payload?.campaign || (typeof campaignOrId === "object" ? campaignOrId : { id: campaignId, name: "Campaign" });
+      setSelectedCampaign(cmp);
+      setViewFileData(payload);
+      setView("campaign_view_file");
+      const wId = workIdOverride || selectedWork?.id || cmp.work_id;
+      const cId = clientIdOverride || selectedClient?.id || cmp.client_id;
+      pushRoute(`/supervisor/works/${wId}/clients/${cId}/campaigns/${campaignId}/view-file`, `PayMagic | ${cmp.name} — View File`, skipPush);
+    } catch (err) {
+      notify(err.message || "Failed to load campaign file", "error");
+    } finally {
+      setLoading(false);
+    }
+  }, [pushRoute, selectedClient, selectedWork]);
+
   // Sync URL on initial load & browser Back/Forward
   const syncFromUrl = useCallback(async () => {
     if (typeof window === "undefined") return;
     const p = window.location.pathname;
+    const viewFileMatch = p.match(/^\/supervisor\/works\/([^/]+)\/clients\/([^/]+)\/campaigns\/([^/]+)\/view-file\/?$/);
+    if (viewFileMatch) {
+      const [, wId, cId, cmpId] = viewFileMatch;
+      await openCampaignViewFile(cmpId, wId, cId, true);
+      return;
+    }
     const cmpMatch = p.match(/^\/supervisor\/works\/([^/]+)\/clients\/([^/]+)\/campaigns\/([^/]+)\/?$/);
     if (cmpMatch) {
       const [, wId, cId, cmpId] = cmpMatch;
@@ -224,7 +252,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
       return;
     }
     goToWorks(p === "/supervisor/works");
-  }, [goToAgentList, goToWorks, openCampaign, openClient, openWork]);
+  }, [goToAgentList, goToWorks, openCampaign, openCampaignViewFile, openClient, openWork]);
 
   useEffect(() => {
     loadWorks();
@@ -691,12 +719,21 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                         <p className="m-0"><strong>Progress:</strong> {cmp.proceeded_records || 0} proceeded • {cmp.assigned_records || 0} assigned</p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           onClick={() => openCampaign(cmp)}
                           className="sv2-btn sv2-btn-success flex-1"
                         >
-                          Select Agents &amp; Assign Records
+                          File Allocation
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openCampaignViewFile(cmp)}
+                          className="sv2-btn sv2-btn-primary"
+                          title="View new records not present previously in DB"
+                        >
+                          <FileSpreadsheet className="w-3.5 h-3.5" />
+                          <span>View File</span>
                         </button>
                         <button
                           type="button"
@@ -712,6 +749,94 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* VIEW 4B: CAMPAIGN VIEW FILE (NEW RECORDS NOT PRESENT PREVIOUSLY IN DB BY LOAN NUMBER) */}
+          {view === "campaign_view_file" && selectedCampaign && viewFileData && (
+            <div className="space-y-5">
+              <div className="sv2-page-header">
+                <div className="sv2-header-left">
+                  <button onClick={() => openClient(selectedClient)} className="sv2-back-btn">
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                  <div>
+                    <p className="sv2-breadcrumb">
+                      {selectedWork?.name} / {selectedClient?.name} / {selectedCampaign.name}
+                    </p>
+                    <h1 className="sv2-page-title">View File — New Records</h1>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="sv2-lock-pill">
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>{selectedCampaign.file_name} (Locked • Read-Only)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openCampaign(selectedCampaign)}
+                    className="sv2-btn sv2-btn-success"
+                  >
+                    File Allocation
+                  </button>
+                </div>
+              </div>
+
+              <div className="sv2-card sv2-section-card">
+                <div className="sv2-assign-counters !mt-0">
+                  <span className="sv2-pill-channel">
+                    Loan Column: {viewFileData.loanColumn || "Not Detected"}
+                  </span>
+                  <span className="sv2-pill-channel">
+                    Total File Records: {viewFileData.totalRecords}
+                  </span>
+                  <span className="sv2-pill-incomplete">
+                    Already in Database (Hidden): {viewFileData.matchedExistingCount}
+                  </span>
+                  <span className="sv2-pill-completed">
+                    New Records Shown: {viewFileData.newRecordsCount}
+                  </span>
+                </div>
+
+                {(viewFileData.records || []).length === 0 ? (
+                  <div className="sv2-empty-state">
+                    <h3 className="sv2-empty-title">No New Records</h3>
+                    <p className="sv2-empty-desc">
+                      All loan numbers in this file already exist in previous database records.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="sv2-table-wrap">
+                    <table className="text-left whitespace-nowrap">
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Status</th>
+                          {(selectedCampaign.file_columns || []).map((col) => (
+                            <th key={col}>{col}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(viewFileData.records || []).map((rec) => (
+                          <tr key={rec.id}>
+                            <td className="font-mono text-muted-foreground">{rec.row_index}</td>
+                            <td>
+                              <span className="sv2-pill-channel">{rec.status}</span>
+                            </td>
+                            {(selectedCampaign.file_columns || []).map((col) => (
+                              <td key={col} className="text-foreground">
+                                {String(rec.row_data?.[col] ?? "")}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

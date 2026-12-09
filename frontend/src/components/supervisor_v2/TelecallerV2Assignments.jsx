@@ -2,12 +2,13 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import api from "../../services/api";
 import {
   CheckCircle2,
-  Megaphone,
   RefreshCw,
   FolderKanban,
   Building2,
-  ArrowLeft
+  ArrowLeft,
+  PhoneCall
 } from "lucide-react";
+import TelecallerProceedModal from "./TelecallerProceedModal";
 import "./SupervisorV2.css";
 
 export default function TelecallerV2Assignments({ theme = "dark", onRecordProceeded }) {
@@ -19,6 +20,7 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
   const [selectedWorkId, setSelectedWorkId] = useState(null);
   const [selectedClientId, setSelectedClientId] = useState(null);
   const [selectedCampaignId, setSelectedCampaignId] = useState(null);
+  const [proceedRecord, setProceedRecord] = useState(null);
 
   const loadAssignments = useCallback(async () => {
     try {
@@ -36,14 +38,15 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
     loadAssignments();
   }, [loadAssignments]);
 
-  const handleProceed = async (recordId) => {
+  const handleSaveCallFeedback = async (payload) => {
     try {
-      setProceedingId(recordId);
-      await api.post(`/v2/telecaller/records/${recordId}/proceed`, { disposition: "Proceeded" });
+      setProceedingId(payload.recordId);
+      await api.post(`/v2/telecaller/records/${payload.recordId}/proceed`, payload);
+      setProceedRecord(null);
       await loadAssignments();
       if (typeof onRecordProceeded === "function") onRecordProceeded();
     } catch (err) {
-      console.error("Failed to proceed record:", err);
+      console.error("Failed to save call feedback:", err);
     } finally {
       setProceedingId(null);
     }
@@ -154,17 +157,27 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
               <thead>
                 <tr>
                   <th>#</th>
+                  <th>Proceed</th>
                   {(activeCampaign.selected_columns || []).map((col) => (
                     <th key={col}>{col}</th>
                   ))}
                   <th>Status</th>
-                  <th className="text-right">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {activeCampaign.records.map((rec) => (
                   <tr key={rec.id}>
                     <td className="font-mono text-muted-foreground">{rec.row_index}</td>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => setProceedRecord(rec)}
+                        className={`sv2-btn ${rec.status === "PROCEEDED" ? "sv2-btn-outline" : "sv2-btn-success"}`}
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                        <span>{rec.status === "PROCEEDED" ? "View / Call" : "Proceed"}</span>
+                      </button>
+                    </td>
                     {(activeCampaign.selected_columns || []).map((col) => (
                       <td key={col} className="text-foreground">
                         {String(rec.row_data?.[col] ?? "")}
@@ -173,26 +186,10 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
                     <td>
                       {rec.status === "PROCEEDED" ? (
                         <span className="sv2-pill-completed">
-                          <CheckCircle2 className="w-3 h-3" /> {rec.status}
+                          <CheckCircle2 className="w-3 h-3" /> {rec.disposition || rec.status}
                         </span>
                       ) : (
                         <span className="sv2-pill-channel">{rec.status}</span>
-                      )}
-                    </td>
-                    <td className="text-right">
-                      {rec.status === "PROCEEDED" ? (
-                        <span className="sv2-pill-completed">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Proceeded
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleProceed(rec.id)}
-                          disabled={proceedingId === rec.id}
-                          className="sv2-btn sv2-btn-success"
-                        >
-                          {proceedingId === rec.id ? "Saving..." : "Proceed"}
-                        </button>
                       )}
                     </td>
                   </tr>
@@ -390,6 +387,17 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
             </div>
           )}
         </div>
+      )}
+
+      {proceedRecord && activeCampaign && (
+        <TelecallerProceedModal
+          record={proceedRecord}
+          columns={activeCampaign.selected_columns || []}
+          campaignName={activeCampaign.campaign_name}
+          onClose={() => setProceedRecord(null)}
+          onSaveFeedback={handleSaveCallFeedback}
+          saving={proceedingId === proceedRecord.id}
+        />
       )}
     </div>
   );
