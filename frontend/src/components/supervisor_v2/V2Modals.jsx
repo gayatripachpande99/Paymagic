@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { X, Lock, Upload, CheckCircle2, AlertCircle, Copy } from "lucide-react";
+import * as XLSX from "xlsx";
 import api from "../../services/api";
 import "./SupervisorV2.css";
 
@@ -243,10 +244,46 @@ export function CreateCampaignV2Modal({ client, editingCampaign = null, onClose,
     enableIntensity: Boolean(editingCampaign?.enable_intensity)
   });
   const [file, setFile] = useState(null);
+  const [fileColumns, setFileColumns] = useState([]);
+  const [loanColumn, setLoanColumn] = useState("");
+  const [parsingFile, setParsingFile] = useState(false);
   const [newCallerId, setNewCallerId] = useState("");
   const [error, setError] = useState("");
   const [loadingLast, setLoadingLast] = useState(false);
   const [settingStatusMsg, setSettingStatusMsg] = useState("");
+
+  const detectLoanColumn = (cols) => {
+    const exact = cols.find((c) => /loan.*(no|num|id|acc)|^lan$|account.*no/i.test(String(c)));
+    if (exact) return exact;
+    return cols.find((c) => /loan/i.test(String(c))) || "";
+  };
+
+  const handleFileSelect = async (selectedFile) => {
+    setFile(selectedFile || null);
+    setFileColumns([]);
+    setLoanColumn("");
+    setError("");
+    if (!selectedFile) return;
+    try {
+      setParsingFile(true);
+      const buffer = await selectedFile.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: "array" });
+      const firstSheet = workbook.SheetNames[0];
+      if (!firstSheet) {
+        setError("Uploaded file contains no sheets.");
+        return;
+      }
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { header: 1, defval: "" });
+      const headerRow = (rows || []).find((r) => Array.isArray(r) && r.some((c) => String(c).trim() !== "")) || [];
+      const cols = headerRow.map((c) => String(c).trim()).filter(Boolean);
+      setFileColumns(cols);
+      setLoanColumn(detectLoanColumn(cols));
+    } catch {
+      setError("Could not read the uploaded file. Please use a valid .xlsx, .xls, or .csv file.");
+    } finally {
+      setParsingFile(false);
+    }
+  };
 
   const availableCallerIds = client?.caller_ids?.length > 0 ? client.caller_ids : ["+91 70381 55166"];
 
@@ -262,7 +299,11 @@ export function CreateCampaignV2Modal({ client, editingCampaign = null, onClose,
       enableAutochurn: Boolean(d.enableAutochurn),
       enableIntensity: Boolean(d.enableIntensity)
     }));
-    if (!isEdit) setFile(null);
+    if (!isEdit) {
+      setFile(null);
+      setFileColumns([]);
+      setLoanColumn("");
+    }
     setSettingStatusMsg(label);
   };
 
@@ -347,6 +388,7 @@ export function CreateCampaignV2Modal({ client, editingCampaign = null, onClose,
       return setError("Please select at least one Caller ID.");
     }
     if (!isEdit && !file) return setError("Please upload an Excel/CSV file (.xlsx, .xls, .csv) for this campaign.");
+    if (!isEdit && !loanColumn) return setError("Please select the Loan Number column from the uploaded file.");
 
     if (isEdit) {
       onSubmit({
@@ -374,6 +416,7 @@ export function CreateCampaignV2Modal({ client, editingCampaign = null, onClose,
     fd.append("callerIds", JSON.stringify(form.callerIds));
     fd.append("enableAutochurn", String(form.enableAutochurn));
     fd.append("enableIntensity", String(form.enableIntensity));
+    fd.append("loanColumn", loanColumn);
     fd.append("file", file);
 
     onSubmit(fd);
@@ -592,9 +635,32 @@ export function CreateCampaignV2Modal({ client, editingCampaign = null, onClose,
               <input
                 type="file"
                 accept=".xlsx,.xls,.csv"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                onChange={(e) => handleFileSelect(e.target.files?.[0] || null)}
                 className="sv2-file-input"
               />
+              {parsingFile && (
+                <p className="text-[11px] text-blue-400 m-0">Reading file columns…</p>
+              )}
+              {!parsingFile && fileColumns.length > 0 && (
+                <div className="sv2-form-group" style={{ marginTop: "10px" }}>
+                  <label className="sv2-form-label">
+                    Loan Number Column <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    required
+                    value={loanColumn}
+                    onChange={(e) => setLoanColumn(e.target.value)}
+                  >
+                    <option value="">Select the column that contains the Loan / Account Number</option>
+                    {fileColumns.map((col) => (
+                      <option key={col} value={col}>{col}</option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-muted-foreground m-0">
+                    Used to detect duplicate records across this work and previous works in View File.
+                  </p>
+                </div>
+              )}
               <p className="text-[11px] text-muted-foreground m-0">
                 Once created, no one can modify or replace the uploaded file content or its records.
               </p>

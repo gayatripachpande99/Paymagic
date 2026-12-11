@@ -43,7 +43,6 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const [campaignRecords, setCampaignRecords] = useState([]);
   const [campaignAssignments, setCampaignAssignments] = useState([]);
   const [viewFileData, setViewFileData] = useState(null);
-  const [dupCheckColumn, setDupCheckColumn] = useState("");
   const [duplicateDetail, setDuplicateDetail] = useState(null);
   const [agents, setAgents] = useState([]);
 
@@ -203,19 +202,15 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     }
   }, [loadAgents, pushRoute, selectedClient, selectedWork]);
 
-  const openCampaignViewFile = useCallback(async (campaignOrId, workIdOverride = null, clientIdOverride = null, skipPush = false, columnOverride) => {
+  const openCampaignViewFile = useCallback(async (campaignOrId, workIdOverride = null, clientIdOverride = null, skipPush = false) => {
     const campaignId = typeof campaignOrId === "string" ? campaignOrId : campaignOrId.id;
-    const isSameCampaign = selectedCampaign?.id === campaignId;
-    const column = columnOverride !== undefined ? columnOverride : (isSameCampaign ? dupCheckColumn : "");
     try {
       setLoading(true);
-      const qs = column ? `?column=${encodeURIComponent(column)}` : "";
-      const res = await api.get(`/v2/supervisor/campaigns/${campaignId}/view-file${qs}`);
+      const res = await api.get(`/v2/supervisor/campaigns/${campaignId}/view-file`);
       const payload = res?.data;
       const cmp = payload?.campaign || (typeof campaignOrId === "object" ? campaignOrId : { id: campaignId, name: "Campaign" });
       setSelectedCampaign(cmp);
       setViewFileData(payload);
-      setDupCheckColumn(column || "");
       setDuplicateDetail(null);
       setView("campaign_view_file");
       const wId = workIdOverride || selectedWork?.id || cmp.work_id;
@@ -226,21 +221,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     } finally {
       setLoading(false);
     }
-  }, [pushRoute, selectedClient, selectedWork, selectedCampaign, dupCheckColumn]);
-
-  const handleDupColumnChange = (e) => {
-    const col = e.target.value;
-    setDupCheckColumn(col);
-    if (selectedCampaign?.id) {
-      openCampaignViewFile(
-        selectedCampaign.id,
-        selectedWork?.id || selectedCampaign.work_id,
-        selectedClient?.id || selectedCampaign.client_id,
-        true,
-        col
-      );
-    }
-  };
+  }, [pushRoute, selectedClient, selectedWork]);
 
   // Sync URL on initial load & browser Back/Forward
   const syncFromUrl = useCallback(async () => {
@@ -807,23 +788,8 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
               <div className="sv2-card sv2-section-card">
                 <div className="sv2-assign-counters !mt-0">
-                  <label className="sv2-pill-channel" style={{ gap: "8px" }}>
-                    Check Column:
-                    <select
-                      value={dupCheckColumn}
-                      onChange={handleDupColumnChange}
-                      style={{ background: "transparent", border: "none", color: "inherit", font: "inherit", cursor: "pointer" }}
-                    >
-                      <option value="">
-                        Auto{viewFileData.autoDetectedColumn ? ` (${viewFileData.autoDetectedColumn})` : ""}
-                      </option>
-                      {(selectedCampaign.file_columns || []).map((col) => (
-                        <option key={col} value={col}>{col}</option>
-                      ))}
-                    </select>
-                  </label>
                   <span className="sv2-pill-channel">
-                    Match Column: {viewFileData.matchColumn || "None"}
+                    Loan Column: {viewFileData.matchColumn || "Not Configured"}
                   </span>
                   <span className="sv2-pill-channel">
                     Total File Records: {viewFileData.totalRecords}
