@@ -691,9 +691,9 @@ export const getCampaignViewFile = async (req, res) => {
   try {
     ensureMemoryV2();
     const { campaignId } = req.params;
+    const requestedColumn = typeof req.query.column === "string" ? req.query.column.trim() : "";
     let campaign = null;
     let currentRecords = [];
-    const existingLoanSet = new Set();
 
     if (db.isPgActive()) {
       const cmpRes = await db.query(`SELECT * FROM v2_campaigns WHERE id = $1`, [campaignId]);
@@ -716,22 +716,6 @@ export const getCampaignViewFile = async (req, res) => {
         ...r,
         row_data: parseJsonField(r.row_data, {})
       }));
-
-      // Fetch records from previous campaigns in DB to filter duplicate Loan Numbers
-      const prevRes = await db.query(
-        `SELECT r.row_data, cmp.file_columns
-         FROM v2_campaign_records r
-         JOIN v2_campaigns cmp ON cmp.id = r.campaign_id
-         WHERE cmp.id <> $1 AND cmp.created_at <= $2`,
-        [campaignId, raw.created_at]
-      );
-      prevRes.rows.forEach((row) => {
-        const cols = parseJsonField(row.file_columns, []);
-        const prevLoanCol = detectLoanNumberColumn(cols);
-        const data = parseJsonField(row.row_data, {});
-        const val = prevLoanCol ? normalizeLoanValue(data[prevLoanCol]) : "";
-        if (val) existingLoanSet.add(val);
-      });
     } else {
       const cmpIdx = memoryStore.v2_campaigns.findIndex((c) => c.id === campaignId);
       if (cmpIdx === -1) return res.status(404).json({ success: false, message: "Campaign not found." });
@@ -740,47 +724,114 @@ export const getCampaignViewFile = async (req, res) => {
       currentRecords = memoryStore.v2_campaign_records
         .filter((r) => r.campaign_id === campaignId)
         .sort((a, b) => a.row_index - b.row_index);
-
-      const cmpCreatedTime = new Date(campaign.created_at).getTime();
-      const prevCampaignIds = new Set(
-        memoryStore.v2_campaigns
-          .filter((c) => c.id !== campaignId && new Date(c.created_at).getTime() <= cmpCreatedTime)
-          .map((c) => c.id)
-      );
-      const cmpColsMap = new Map(
-        memoryStore.v2_campaigns.map((c) => [c.id, detectLoanNumberColumn(c.file_columns || [])])
-      );
-      memoryStore.v2_campaign_records.forEach((r) => {
-        if (prevCampaignIds.has(r.campaign_id)) {
-          const prevLoanCol = cmpColsMap.get(r.campaign_id);
-          const val = prevLoanCol ? normalizeLoanValue(r.row_data?.[prevLoanCol]) : "";
-          if (val) existingLoanSet.add(val);
-        }
-      });
     }
 
-    const loanColumn = detectLoanNumberColumn(campaign.file_columns || []);
-    let matchedExistingCount = 0;
-    const filteredRecords = loanColumn
-      ? currentRecords.filter((rec) => {
-          const loanVal = normalizeLoanValue(rec.row_data?.[loanColumn]);
-          if (loanVal && existingLoanSet.has(loanVal)) {
-            matchedExistingCount += 1;
-            return false;
+    // Resolve which column to dedupe on: explicit ?column= wins, else auto-detect loan column
+    const fileColumns = Array.isArray(campaign.file_columns) ? campaign.file_columns : [];
+    const autoDetectedColumn = detectLoanNumberColumn(fileColumns);
+    let matchColumn = autoDetectedColumn;
+    if (requestedColumn) {
+      if (!fileColumns.includes(requestedColumn)) {
+        return res.status(400).json({
+          success: false,
+          message: `Column "${requestedColumn}" does not exist in this campaign file.`
+        });
+      }
+      matchColumn = requestedColumn;
+    }
+
+    // Build map: normalized value -> most recent previous record info
+    const previousMatchMap = new Map();
+    const registerPrevious = (value, info) => {
+      const key = normalizeLoanValue(value);
+      if (key && !previousMatchMap.has(key)) previousMatchMap.set(key, info);
+    };
+    const extractPreviousValue = (rowData, prevFileColumns) => {
+      if (requestedColumn) {
+        return normalizeLoanValue(rowData?.[requestedColumn]);
+      }
+      const prevLoanCol = detectLoanNumberColumn(prevFileColumns || []);
+      return prevLoanCol ? normalizeLoanValue(rowData?.[prevLoanCol]) : "";
+    };
+
+    if (matchColumn) {
+      if (db.isPgActive()) {
+        const prevRes = await db.query(
+          `SELECT r.id AS record_id, r.campaign_id, r.row_index, r.row_data, r.status,
+                  r.created_at AS record_created_at,
+                  cmp.name AS campaign_name, cmp.created_at AS campaign_created_at,
+                  cmp.file_columns
+           FROM v2_campaign_records r
+           JOIN v2_campaigns cmp ON cmp.id = r.campaign_id
+           WHERE cmp.id <> $1 AND cmp.created_at <= $2
+           ORDER BY cmp.created_at DESC, r.row_index ASC`,
+          [campaignId, campaign.created_at]
+        );
+        prevRes.rows.forEach((row) => {
+          const data = parseJsonField(row.row_data, {});
+          const prevCols = parseJsonField(row.file_columns, []);
+          const val = extractPreviousValue(data, prevCols);
+          if (val) {
+            registerPrevious(val, {
+              record_id: row.record_id,
+              campaign_id: row.campaign_id,
+              campaign_name: row.campaign_name,
+              campaign_created_at: row.campaign_created_at,
+              row_index: row.row_index,
+              row_data: data,
+              status: row.status,
+              created_at: row.record_created_at,
+              file_columns: prevCols
+            });
           }
-          return true;
-        })
-      : currentRecords;
+        });
+      } else {
+        const cmpCreatedTime = new Date(campaign.created_at).getTime();
+        const prevCampaigns = memoryStore.v2_campaigns
+          .filter((c) => c.id !== campaignId && new Date(c.created_at).getTime() <= cmpCreatedTime)
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        prevCampaigns.forEach((prevCmp) => {
+          memoryStore.v2_campaign_records
+            .filter((r) => r.campaign_id === prevCmp.id)
+            .forEach((r) => {
+              const val = extractPreviousValue(r.row_data, prevCmp.file_columns || []);
+              if (val) {
+                registerPrevious(val, {
+                  record_id: r.id,
+                  campaign_id: prevCmp.id,
+                  campaign_name: prevCmp.name,
+                  campaign_created_at: prevCmp.created_at,
+                  row_index: r.row_index,
+                  row_data: r.row_data,
+                  status: r.status,
+                  created_at: r.created_at || r.proceeded_at || null,
+                  file_columns: prevCmp.file_columns || []
+                });
+              }
+            });
+        });
+      }
+    }
+
+    let duplicateCount = 0;
+    const records = currentRecords.map((rec) => {
+      const key = matchColumn ? normalizeLoanValue(rec.row_data?.[matchColumn]) : "";
+      const previousMatch = key ? previousMatchMap.get(key) || null : null;
+      const isDuplicate = Boolean(previousMatch);
+      if (isDuplicate) duplicateCount += 1;
+      return { ...rec, is_duplicate: isDuplicate, previous_match: previousMatch };
+    });
 
     return res.status(200).json({
       success: true,
       data: {
         campaign,
-        loanColumn,
+        matchColumn,
+        autoDetectedColumn,
         totalRecords: currentRecords.length,
-        matchedExistingCount,
-        newRecordsCount: filteredRecords.length,
-        records: filteredRecords
+        duplicateCount,
+        newRecordsCount: currentRecords.length - duplicateCount,
+        records
       }
     });
   } catch (err) {

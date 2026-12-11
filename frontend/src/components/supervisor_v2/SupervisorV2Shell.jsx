@@ -27,7 +27,8 @@ import {
   CreateAgentModal,
   CompleteAgentModal,
   SimpleNameModal,
-  CreateCampaignV2Modal
+  CreateCampaignV2Modal,
+  DuplicateRecordModal
 } from "./V2Modals";
 
 export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme = "dark", toggleTheme }) {
@@ -42,6 +43,8 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const [campaignRecords, setCampaignRecords] = useState([]);
   const [campaignAssignments, setCampaignAssignments] = useState([]);
   const [viewFileData, setViewFileData] = useState(null);
+  const [dupCheckColumn, setDupCheckColumn] = useState("");
+  const [duplicateDetail, setDuplicateDetail] = useState(null);
   const [agents, setAgents] = useState([]);
 
   // Agent assignment state inside campaign_assign
@@ -200,15 +203,20 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     }
   }, [loadAgents, pushRoute, selectedClient, selectedWork]);
 
-  const openCampaignViewFile = useCallback(async (campaignOrId, workIdOverride = null, clientIdOverride = null, skipPush = false) => {
+  const openCampaignViewFile = useCallback(async (campaignOrId, workIdOverride = null, clientIdOverride = null, skipPush = false, columnOverride) => {
     const campaignId = typeof campaignOrId === "string" ? campaignOrId : campaignOrId.id;
+    const isSameCampaign = selectedCampaign?.id === campaignId;
+    const column = columnOverride !== undefined ? columnOverride : (isSameCampaign ? dupCheckColumn : "");
     try {
       setLoading(true);
-      const res = await api.get(`/v2/supervisor/campaigns/${campaignId}/view-file`);
+      const qs = column ? `?column=${encodeURIComponent(column)}` : "";
+      const res = await api.get(`/v2/supervisor/campaigns/${campaignId}/view-file${qs}`);
       const payload = res?.data;
       const cmp = payload?.campaign || (typeof campaignOrId === "object" ? campaignOrId : { id: campaignId, name: "Campaign" });
       setSelectedCampaign(cmp);
       setViewFileData(payload);
+      setDupCheckColumn(column || "");
+      setDuplicateDetail(null);
       setView("campaign_view_file");
       const wId = workIdOverride || selectedWork?.id || cmp.work_id;
       const cId = clientIdOverride || selectedClient?.id || cmp.client_id;
@@ -218,7 +226,21 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     } finally {
       setLoading(false);
     }
-  }, [pushRoute, selectedClient, selectedWork]);
+  }, [pushRoute, selectedClient, selectedWork, selectedCampaign, dupCheckColumn]);
+
+  const handleDupColumnChange = (e) => {
+    const col = e.target.value;
+    setDupCheckColumn(col);
+    if (selectedCampaign?.id) {
+      openCampaignViewFile(
+        selectedCampaign.id,
+        selectedWork?.id || selectedCampaign.work_id,
+        selectedClient?.id || selectedCampaign.client_id,
+        true,
+        col
+      );
+    }
+  };
 
   // Sync URL on initial load & browser Back/Forward
   const syncFromUrl = useCallback(async () => {
@@ -764,7 +786,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                     <p className="sv2-breadcrumb">
                       {selectedWork?.name} / {selectedClient?.name} / {selectedCampaign.name}
                     </p>
-                    <h1 className="sv2-page-title">View File — New Records</h1>
+                    <h1 className="sv2-page-title">View File — Records &amp; Duplicates</h1>
                   </div>
                 </div>
 
@@ -785,25 +807,40 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
               <div className="sv2-card sv2-section-card">
                 <div className="sv2-assign-counters !mt-0">
+                  <label className="sv2-pill-channel" style={{ gap: "8px" }}>
+                    Check Column:
+                    <select
+                      value={dupCheckColumn}
+                      onChange={handleDupColumnChange}
+                      style={{ background: "transparent", border: "none", color: "inherit", font: "inherit", cursor: "pointer" }}
+                    >
+                      <option value="">
+                        Auto{viewFileData.autoDetectedColumn ? ` (${viewFileData.autoDetectedColumn})` : ""}
+                      </option>
+                      {(selectedCampaign.file_columns || []).map((col) => (
+                        <option key={col} value={col}>{col}</option>
+                      ))}
+                    </select>
+                  </label>
                   <span className="sv2-pill-channel">
-                    Loan Column: {viewFileData.loanColumn || "Not Detected"}
+                    Match Column: {viewFileData.matchColumn || "None"}
                   </span>
                   <span className="sv2-pill-channel">
                     Total File Records: {viewFileData.totalRecords}
                   </span>
-                  <span className="sv2-pill-incomplete">
-                    Already in Database (Hidden): {viewFileData.matchedExistingCount}
+                  <span className="sv2-pill-danger">
+                    Duplicates in DB: {viewFileData.duplicateCount}
                   </span>
                   <span className="sv2-pill-completed">
-                    New Records Shown: {viewFileData.newRecordsCount}
+                    New Records: {viewFileData.newRecordsCount}
                   </span>
                 </div>
 
                 {(viewFileData.records || []).length === 0 ? (
                   <div className="sv2-empty-state">
-                    <h3 className="sv2-empty-title">No New Records</h3>
+                    <h3 className="sv2-empty-title">No Records</h3>
                     <p className="sv2-empty-desc">
-                      All loan numbers in this file already exist in previous database records.
+                      This campaign file contains no records.
                     </p>
                   </div>
                 ) : (
@@ -812,7 +849,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       <thead>
                         <tr>
                           <th>#</th>
-                          <th>Status</th>
+                          <th>Match Status</th>
                           {(selectedCampaign.file_columns || []).map((col) => (
                             <th key={col}>{col}</th>
                           ))}
@@ -820,10 +857,20 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       </thead>
                       <tbody>
                         {(viewFileData.records || []).map((rec) => (
-                          <tr key={rec.id}>
+                          <tr
+                            key={rec.id}
+                            className={rec.is_duplicate ? "sv2-row-duplicate" : ""}
+                            onClick={rec.is_duplicate ? () => setDuplicateDetail({ current: rec, previous: rec.previous_match, columns: selectedCampaign.file_columns }) : undefined}
+                            style={rec.is_duplicate ? { cursor: "pointer" } : undefined}
+                            title={rec.is_duplicate ? "Click to view previous record details" : undefined}
+                          >
                             <td className="font-mono text-muted-foreground">{rec.row_index}</td>
                             <td>
-                              <span className="sv2-pill-channel">{rec.status}</span>
+                              {rec.is_duplicate ? (
+                                <span className="sv2-pill-danger">DUPLICATE</span>
+                              ) : (
+                                <span className="sv2-pill-completed">NEW</span>
+                              )}
                             </td>
                             {(selectedCampaign.file_columns || []).map((col) => (
                               <td key={col} className="text-foreground">
@@ -1161,6 +1208,13 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           onSubmit={handleUpdateCampaign}
           onAddCallerId={handleAddCallerId}
           loading={loading}
+        />
+      )}
+      {duplicateDetail && (
+        <DuplicateRecordModal
+          detail={duplicateDetail}
+          matchColumn={viewFileData?.matchColumn}
+          onClose={() => setDuplicateDetail(null)}
         />
       )}
 

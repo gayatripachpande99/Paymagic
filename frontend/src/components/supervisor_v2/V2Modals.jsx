@@ -612,3 +612,72 @@ export function CreateCampaignV2Modal({ client, editingCampaign = null, onClose,
     </div>
   );
 }
+
+export function DuplicateRecordModal({ detail, matchColumn, onClose }) {
+  if (!detail) return null;
+  const { current, previous, columns } = detail;
+
+  const renderFields = (rowData, columns, highlightKey) => {
+    const cols = Array.isArray(columns) && columns.length > 0
+      ? columns
+      : Object.keys(rowData || {});
+    return (
+      <div className="sv2-dup-fields">
+        {cols.map((col) => {
+          const isMatch = highlightKey && col === highlightKey;
+          return (
+            <div key={col} className={`sv2-dup-field${isMatch ? " sv2-dup-field-match" : ""}`}>
+              <span className="sv2-dup-field-label">{col}</span>
+              <span className="sv2-dup-field-value">{String(rowData?.[col] ?? "—")}</span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  return (
+    <div className="sv2-modal-overlay" onClick={onClose}>
+      <div className="sv2-modal max-w-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sv2-modal-header">
+          <div>
+            <h3 className="sv2-modal-title">Duplicate Record — Previous Details</h3>
+            <p className="sv2-modal-subtitle">
+              This record already exists in a previous campaign{matchColumn ? ` (matched on "${matchColumn}")` : ""}.
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="sv2-modal-close"><X className="w-4 h-4" /></button>
+        </div>
+
+        <div className="sv2-dup-section">
+          <h4 className="sv2-dup-section-title">Current File Record (Row #{current?.row_index})</h4>
+          {renderFields(current?.row_data, columns, matchColumn)}
+        </div>
+
+        {previous ? (
+          <div className="sv2-dup-section">
+            <h4 className="sv2-dup-section-title">
+              Previous Record — {previous.campaign_name || "Unknown Campaign"}
+            </h4>
+            <div className="sv2-dup-meta">
+              <span className="sv2-pill-channel">Row #{previous.row_index}</span>
+              <span className="sv2-pill-channel">Status: {previous.status || "—"}</span>
+              {previous.created_at && (
+                <span className="sv2-pill-channel">
+                  {new Date(previous.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                </span>
+              )}
+            </div>
+            {renderFields(previous.row_data, previous.file_columns, matchColumn)}
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-sm">No previous record details available.</p>
+        )}
+
+        <div className="sv2-modal-footer">
+          <button type="button" onClick={onClose} className="sv2-btn sv2-btn-outline">Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -840,6 +840,83 @@
   border: 1px solid rgba(59, 130, 246, 0.25);
 }
 
+.sv2-pill-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(239, 68, 68, 0.14);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.sv2-row-duplicate {
+  background: rgba(239, 68, 68, 0.06);
+}
+
+.sv2-row-duplicate:hover {
+  background: rgba(239, 68, 68, 0.12);
+}
+
+/* ── Duplicate Record Modal ── */
+.sv2-dup-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sv2-dup-section-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main, #f8fafc);
+}
+
+.sv2-dup-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sv2-dup-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.sv2-dup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sv2-dup-field-match {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.sv2-dup-field-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-text-main, #94a3b8);
+}
+
+.sv2-dup-field-value {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main, #f8fafc);
+  word-break: break-word;
+}
+
 /* ── Campaign Assign Page: Agent Selector & Toolbar ── */
 .sv2-agent-grid {
   display: flex;

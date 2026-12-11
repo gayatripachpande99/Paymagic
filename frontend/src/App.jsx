@@ -3,21 +3,12 @@ import Navbar from "./components/Navbar";
 import HomePage from "./components/HomePage";
 import Footer from "./components/Footer";
 import LoginModal from "./components/LoginModal";
-import AdminPortalShell from "./components/AdminPortalShell";
 import SupervisorV2Shell from "./components/supervisor_v2/SupervisorV2Shell";
 import EmployeePortalShell from "./components/EmployeePortalShell";
 import api from "./services/api";
 import "./App.css";
 
-// Default authorized users for portal direct linking (e.g. /admin/allocations)
-const DEFAULT_ADMIN_USER = {
-  id: "usr_admin",
-  fullName: "Bhushan Gaikwad",
-  role: "ADMIN",
-  email: "admin@paymagic.in",
-  employeeId: "PM-ADM-0001"
-};
-
+// Default authorized user for portal direct linking (e.g. /supervisor/works)
 const DEFAULT_SUPERVISOR_USER = {
   id: "usr_supervisor",
   fullName: "Onkar Holkar",
@@ -30,7 +21,7 @@ export default function App() {
   const [appMode, setAppMode] = useState(() => {
     if (typeof window !== "undefined") {
       const p = window.location.pathname;
-      if (p.startsWith("/admin") || p.startsWith("/supervisor") || p.startsWith("/employee")) {
+      if (p.startsWith("/supervisor") || p.startsWith("/employee")) {
         return "portal";
       }
     }
@@ -50,16 +41,12 @@ export default function App() {
       const savedUser = localStorage.getItem("paymagic_user");
       if (savedUser) return JSON.parse(savedUser);
 
-      // If directly accessing /admin routes (e.g. /admin/allocations), auto-supply authorized supervisor session
+      // If directly accessing /supervisor routes, auto-supply authorized supervisor session
       if (typeof window !== "undefined") {
         const p = window.location.pathname;
         if (p.startsWith("/supervisor")) {
           localStorage.setItem("paymagic_user", JSON.stringify(DEFAULT_SUPERVISOR_USER));
           return DEFAULT_SUPERVISOR_USER;
-        }
-        if (p.startsWith("/admin")) {
-          localStorage.setItem("paymagic_user", JSON.stringify(DEFAULT_ADMIN_USER));
-          return DEFAULT_ADMIN_USER;
         }
       }
       return null;
@@ -108,12 +95,11 @@ export default function App() {
   useEffect(() => {
     const onPop = () => {
       const path = window.location.pathname;
-      if (path.startsWith("/admin") || path.startsWith("/supervisor") || path.startsWith("/employee")) {
+      if (path.startsWith("/supervisor") || path.startsWith("/employee")) {
         setAppMode("portal");
-        if (!loggedInUser && (path.startsWith("/supervisor") || path.startsWith("/admin"))) {
-          const user = path.startsWith("/supervisor") ? DEFAULT_SUPERVISOR_USER : DEFAULT_ADMIN_USER;
-          setLoggedInUser(user);
-          localStorage.setItem("paymagic_user", JSON.stringify(user));
+        if (!loggedInUser && path.startsWith("/supervisor")) {
+          setLoggedInUser(DEFAULT_SUPERVISOR_USER);
+          localStorage.setItem("paymagic_user", JSON.stringify(DEFAULT_SUPERVISOR_USER));
         }
       } else if (path === "/login") {
         setAppMode("website");
@@ -132,11 +118,8 @@ export default function App() {
     if (appMode === "portal" && !localStorage.getItem("paymagic_token")) {
       const p = typeof window !== "undefined" ? window.location.pathname : "";
       if (p.startsWith("/employee")) return;
-      const isSupervisorRoute = p.startsWith("/supervisor");
-      const creds = isSupervisorRoute
-        ? { email: "PM-SUP-0001", password: "Admin@123" }
-        : { email: "admin@paymagic.in", password: "Admin@123" };
-      api.post("/auth/login", creds).then((res) => {
+      if (!p.startsWith("/supervisor")) return;
+      api.post("/auth/login", { email: "PM-SUP-0001", password: "Admin@123" }).then((res) => {
         if (res && (res.token || res.tokens?.accessToken) && res.user) {
           const token = res.token || res.tokens.accessToken;
           localStorage.setItem("paymagic_token", token);
@@ -169,8 +152,6 @@ export default function App() {
     let targetRoute = "/employee/dashboard";
     if (user.role === "SUPERVISOR" || user.role === "SUPER_ADMIN") {
       targetRoute = "/supervisor/works";
-    } else if (["ADMIN", "HR"].includes(user.role)) {
-      targetRoute = "/admin/overview";
     }
     window.history.pushState(null, "", targetRoute);
   };
@@ -202,16 +183,7 @@ export default function App() {
         />
       );
     }
-    const isAdmin = ["ADMIN", "HR"].includes(loggedInUser.role);
-    return isAdmin ? (
-      <AdminPortalShell
-        user={loggedInUser}
-        onLogout={handleLogout}
-        onBackToHome={handleBackToHome}
-        theme={theme}
-        toggleTheme={toggleTheme}
-      />
-    ) : (
+    return (
       <EmployeePortalShell
         user={loggedInUser}
         onLogout={handleLogout}
