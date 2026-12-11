@@ -43,6 +43,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const [campaignRecords, setCampaignRecords] = useState([]);
   const [campaignAssignments, setCampaignAssignments] = useState([]);
   const [viewFileData, setViewFileData] = useState(null);
+  const [viewFileFilter, setViewFileFilter] = useState("all");
   const [duplicateDetail, setDuplicateDetail] = useState(null);
   const [agents, setAgents] = useState([]);
 
@@ -211,6 +212,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
       const cmp = payload?.campaign || (typeof campaignOrId === "object" ? campaignOrId : { id: campaignId, name: "Campaign" });
       setSelectedCampaign(cmp);
       setViewFileData(payload);
+      setViewFileFilter("all");
       setDuplicateDetail(null);
       setView("campaign_view_file");
       const wId = workIdOverride || selectedWork?.id || cmp.work_id;
@@ -791,25 +793,47 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                   <span className="sv2-pill-channel">
                     Loan Column: {viewFileData.matchColumn || "Not Configured"}
                   </span>
-                  <span className="sv2-pill-channel">
-                    Total File Records: {viewFileData.totalRecords}
-                  </span>
-                  <span className="sv2-pill-danger">
-                    Duplicates in DB: {viewFileData.duplicateCount}
-                  </span>
-                  <span className="sv2-pill-completed">
-                    New Records: {viewFileData.newRecordsCount}
-                  </span>
+                  <div className="sv2-viewfile-filters">
+                    <button
+                      type="button"
+                      className={`sv2-filter-btn${viewFileFilter === "all" ? " sv2-filter-btn-active" : ""}`}
+                      onClick={() => setViewFileFilter("all")}
+                    >
+                      Total File Records: {viewFileData.totalRecords}
+                    </button>
+                    <button
+                      type="button"
+                      className={`sv2-filter-btn sv2-filter-btn-danger${viewFileFilter === "duplicate" ? " sv2-filter-btn-active" : ""}`}
+                      onClick={() => setViewFileFilter("duplicate")}
+                    >
+                      Duplicates in DB: {viewFileData.duplicateCount}
+                    </button>
+                    <button
+                      type="button"
+                      className={`sv2-filter-btn sv2-filter-btn-success${viewFileFilter === "new" ? " sv2-filter-btn-active" : ""}`}
+                      onClick={() => setViewFileFilter("new")}
+                    >
+                      New Records: {viewFileData.newRecordsCount}
+                    </button>
+                  </div>
                 </div>
 
-                {(viewFileData.records || []).length === 0 ? (
-                  <div className="sv2-empty-state">
-                    <h3 className="sv2-empty-title">No Records</h3>
-                    <p className="sv2-empty-desc">
-                      This campaign file contains no records.
-                    </p>
-                  </div>
-                ) : (
+                {(() => {
+                  const filteredRecords = (viewFileData.records || []).filter((rec) =>
+                    viewFileFilter === "all" ? true : viewFileFilter === "duplicate" ? rec.is_duplicate : !rec.is_duplicate
+                  );
+                  return filteredRecords.length === 0 ? (
+                    <div className="sv2-empty-state">
+                      <h3 className="sv2-empty-title">No Records</h3>
+                      <p className="sv2-empty-desc">
+                        {viewFileFilter === "all"
+                          ? "This campaign file contains no records."
+                          : viewFileFilter === "duplicate"
+                            ? "No duplicate records found for the selected loan column."
+                            : "No new records — every record already exists in the database."}
+                      </p>
+                    </div>
+                  ) : (
                   <div className="sv2-table-wrap">
                     <table className="text-left whitespace-nowrap">
                       <thead>
@@ -822,7 +846,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                         </tr>
                       </thead>
                       <tbody>
-                        {(viewFileData.records || []).map((rec) => (
+                        {filteredRecords.map((rec) => (
                           <tr
                             key={rec.id}
                             className={rec.is_duplicate ? "sv2-row-duplicate" : ""}
@@ -848,7 +872,8 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       </tbody>
                     </table>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
           )}

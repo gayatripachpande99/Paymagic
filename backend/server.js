@@ -13,6 +13,10 @@ import { logger } from "./utils/logger.js";
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Trust the first proxy hop (Render/NGINX load balancer) so X-Forwarded-For
+// is honored and express-rate-limit can identify clients correctly.
+app.set("trust proxy", 1);
+
 // Security & Compliance Middleware
 app.use(
   helmet({

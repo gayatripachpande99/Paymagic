@@ -861,6 +861,68 @@
   background: rgba(239, 68, 68, 0.12);
 }
 
+/* ── View File Filter Buttons ── */
+.sv2-viewfile-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+
+.sv2-filter-btn {
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-text-main, #94a3b8);
+  cursor: pointer;
+  position: relative;
+  transition: color 0.2s ease;
+  white-space: nowrap;
+}
+
+.sv2-filter-btn:hover {
+  color: var(--text-main, #f8fafc);
+}
+
+.sv2-filter-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: #60a5fa;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.25s ease-out;
+}
+
+.sv2-filter-btn-active {
+  color: var(--text-main, #f8fafc);
+}
+
+.sv2-filter-btn-active::after {
+  transform: scaleX(1);
+}
+
+.sv2-filter-btn-danger.sv2-filter-btn-active {
+  color: #ef4444;
+}
+
+.sv2-filter-btn-danger.sv2-filter-btn-active::after {
+  background: #ef4444;
+}
+
+.sv2-filter-btn-success.sv2-filter-btn-active {
+  color: #10b981;
+}
+
+.sv2-filter-btn-success.sv2-filter-btn-active::after {
+  background: #10b981;
+}
+
 /* ── Duplicate Record Modal ── */
 .sv2-dup-section {
   display: flex;
