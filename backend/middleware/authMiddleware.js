@@ -1,13 +1,23 @@
+import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import db from "../config/db.js";
 
-const JWT_SECRET = process.env.JWT_SECRET || "paymagic_enterprise_jwt_secure_secret_key_2026";
-const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || "paymagic_enterprise_refresh_token_secret_2026";
+const isProd = process.env.NODE_ENV === "production";
+
+// Secrets must come from environment variables. In non-production only, an
+// ephemeral per-boot secret keeps the app runnable without committed fallbacks
+// (tokens simply invalidate on restart).
+const devFallback = () => crypto.randomBytes(32).toString("hex");
+export const JWT_SECRET = process.env.JWT_SECRET || (isProd ? null : devFallback());
+export const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || (isProd ? null : devFallback());
 
 /**
  * Generate Access and Refresh Token pair
  */
 export const generateTokens = (user) => {
+  if (!JWT_SECRET || !REFRESH_SECRET) {
+    throw new Error("JWT_SECRET and JWT_REFRESH_SECRET must be defined in production.");
+  }
   const payload = {
     id: user.id,
     employeeId: user.employee_id,
@@ -16,7 +26,6 @@ export const generateTokens = (user) => {
     fullName: user.full_name
   };
 
-  const isProd = process.env.NODE_ENV === "production";
   const tokenExpiry = process.env.ACCESS_TOKEN_EXPIRES_IN || (isProd ? "8h" : "24h");
   const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: tokenExpiry });
   const refreshToken = jwt.sign({ id: user.id }, REFRESH_SECRET, { expiresIn: "7d" });
@@ -39,37 +48,28 @@ export const authenticate = (req, res, next) => {
 
   const token = authHeader.split(" ")[1];
 
-  const primarySecret = process.env.JWT_SECRET;
-  const isProd = process.env.NODE_ENV === "production";
-
-  if (isProd && !primarySecret) {
+  if (isProd && !process.env.JWT_SECRET) {
     return res.status(500).json({
       success: false,
       message: "Server configuration error: JWT_SECRET must be defined in production."
     });
   }
 
-  const possibleSecrets = [
-    primarySecret,
-    !isProd && "paymagic_super_secret_jwt_key_2026",
-    !isProd && "paymagic_enterprise_jwt_secure_secret_key_2026",
-    !isProd && "paymagic_jwt_secret_2026"
-  ].filter(Boolean);
-
-  let verified = false;
-  let decodedUser = null;
-
-  for (const secret of possibleSecrets) {
-    try {
-      decodedUser = jwt.verify(token, secret, { algorithms: ["HS256"] });
-      verified = true;
-      break;
-    } catch (error) {
-      // Try next candidate secret
-    }
+  if (!JWT_SECRET) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid, expired, or revoked authentication token."
+    });
   }
 
-  if (verified && decodedUser) {
+  let decodedUser = null;
+  try {
+    decodedUser = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
+  } catch (error) {
+    // Invalid or expired token
+  }
+
+  if (decodedUser) {
     req.user = decodedUser;
     return next();
   }

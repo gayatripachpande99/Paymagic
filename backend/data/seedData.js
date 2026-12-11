@@ -1,8 +1,16 @@
 import bcrypt from "bcryptjs";
 
 export const createSeedData = async () => {
-  const adminPasswordHash = await bcrypt.hash("Admin@123", 10);
-  const employeePasswordHash = await bcrypt.hash("Emp@123", 10);
+  // Seed account passwords come exclusively from environment variables.
+  // If unset, the seeded accounts are created with no usable password
+  // (login is impossible until SEED_*_PASSWORD is configured).
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  const employeePassword = process.env.SEED_EMPLOYEE_PASSWORD;
+  const adminPasswordHash = adminPassword ? await bcrypt.hash(adminPassword, 10) : null;
+  const employeePasswordHash = employeePassword ? await bcrypt.hash(employeePassword, 10) : null;
+  if (!adminPasswordHash || !employeePasswordHash) {
+    console.warn("[Seed] SEED_ADMIN_PASSWORD / SEED_EMPLOYEE_PASSWORD not set — seeded accounts will have no login password.");
+  }
 
   const roles = [
     { id: "SUPER_ADMIN", name: "Super Administrator", description: "Full system root authority" },

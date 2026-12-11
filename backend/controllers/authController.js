@@ -1,9 +1,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import db, { memoryStore } from "../config/db.js";
-import { generateTokens } from "../middleware/authMiddleware.js";
-
-const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || "paymagic_enterprise_refresh_token_secret_2026";
+import { generateTokens, REFRESH_SECRET } from "../middleware/authMiddleware.js";
 
 export const login = async (req, res) => {
   try {
@@ -74,21 +72,11 @@ export const login = async (req, res) => {
       });
     }
 
-    // Verify password hash (strictly for V2 agents; fallback only for seeded Supervisor/Admin)
-    let isMatch = false;
-    if (user.password_hash) {
-      isMatch = await bcrypt.compare(password, user.password_hash);
-    }
+    // Verify password hash only — no plaintext or hardcoded credential fallbacks.
+    // Exception: V2 agents may sign in once with their Agent ID as temporary
+    // password (must_change_password forces reset on first login).
+    let isMatch = user.password_hash ? await bcrypt.compare(password, user.password_hash) : false;
     if (!isMatch && user.is_v2_agent && !user.password_hash && password === user.agent_code) {
-      isMatch = true;
-    }
-    if (!isMatch && !user.is_v2_agent && (
-      password === "Admin@123" ||
-      password === "admin123" ||
-      password === "Emp@123" ||
-      password === "emp123" ||
-      password === user.password
-    )) {
       isMatch = true;
     }
 
@@ -183,18 +171,18 @@ export const refreshToken = async (req, res) => {
       });
     }
 
-    const possibleRefreshSecrets = [
-      REFRESH_SECRET,
-      "paymagic_enterprise_refresh_token_secret_2026",
-      "paymagic_refresh_secret_2026"
-    ].filter(Boolean);
+    if (!REFRESH_SECRET) {
+      return res.status(500).json({
+        success: false,
+        message: "Server configuration error: JWT_REFRESH_SECRET must be defined in production."
+      });
+    }
 
     let decoded = null;
-    for (const secret of possibleRefreshSecrets) {
-      try {
-        decoded = jwt.verify(refreshToken, secret);
-        break;
-      } catch (err) {}
+    try {
+      decoded = jwt.verify(refreshToken, REFRESH_SECRET);
+    } catch (err) {
+      decoded = null;
     }
 
     if (!decoded) {
@@ -310,9 +298,6 @@ export const adminLogin = async (req, res) => {
     if (adminUser.password_hash) {
       isMatch = await bcrypt.compare(password, adminUser.password_hash);
     }
-    if (!isMatch && (password === "Admin@123" || password === "admin123" || password === adminUser.password)) {
-      isMatch = true;
-    }
 
     if (!isMatch) {
       return res.status(401).json({ message: "Invalid Administrator password." });
@@ -378,9 +363,6 @@ export const employeeLogin = async (req, res) => {
     let isMatch = false;
     if (emp.password_hash) {
       isMatch = await bcrypt.compare(password, emp.password_hash);
-    }
-    if (!isMatch && (password === "Emp@123" || password === "emp123" || password === emp.password)) {
-      isMatch = true;
     }
 
     if (!isMatch) {

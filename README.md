@@ -93,9 +93,16 @@ node backend/scripts/verifyEndpoints.js
 
 ## 🔑 Demo Access Accounts
 
-| Role | Employee ID | Password | Access Level |
+Demo account passwords are **not stored in the repository**. Set them via environment variables before seeding:
+
+```bash
+SEED_ADMIN_PASSWORD=your-admin-password
+SEED_EMPLOYEE_PASSWORD=your-employee-password
+```
+
+| Role | Employee ID | Password Source | Access Level |
 | :--- | :--- | :--- | :--- |
-| **System Administrator** | `PM-ADM-0001` | `Admin@123` | Executive Command & Full Admin Operations |
-| **Operations Supervisor** | `PM-SUP-0001` | `Admin@123` | Dual-Control Verification, Allocation, & Radar |
-| **Recovery Telecaller** | `PM-CAL-0001` | `Emp@123` | Working Queue, Softphone, & Dispositions |
-| **Field Recovery Officer**| `PM-FLD-0001` | `Emp@123` | Ground Field Route, GPS Check-in, & Spot Cash |
+| **System Administrator** | `PM-ADM-0001` | `SEED_ADMIN_PASSWORD` | Executive Command & Full Admin Operations |
+| **Operations Supervisor** | `PM-SUP-0001` | `SEED_ADMIN_PASSWORD` | Dual-Control Verification, Allocation, & Radar |
+| **Recovery Telecaller** | `PM-CAL-0001` | `SEED_EMPLOYEE_PASSWORD` | Working Queue, Softphone, & Dispositions |
+| **Field Recovery Officer**| `PM-FLD-0001` | `SEED_EMPLOYEE_PASSWORD` | Ground Field Route, GPS Check-in, & Spot Cash |

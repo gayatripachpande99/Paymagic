@@ -5,17 +5,7 @@ import Footer from "./components/Footer";
 import LoginModal from "./components/LoginModal";
 import SupervisorV2Shell from "./components/supervisor_v2/SupervisorV2Shell";
 import EmployeePortalShell from "./components/EmployeePortalShell";
-import api from "./services/api";
 import "./App.css";
-
-// Default authorized user for portal direct linking (e.g. /supervisor/works)
-const DEFAULT_SUPERVISOR_USER = {
-  id: "usr_supervisor",
-  fullName: "Onkar Holkar",
-  role: "SUPERVISOR",
-  email: "supervisor@paymagic.in",
-  employeeId: "PM-SUP-0001"
-};
 
 export default function App() {
   const [appMode, setAppMode] = useState(() => {
@@ -40,15 +30,6 @@ export default function App() {
     try {
       const savedUser = localStorage.getItem("paymagic_user");
       if (savedUser) return JSON.parse(savedUser);
-
-      // If directly accessing /supervisor routes, auto-supply authorized supervisor session
-      if (typeof window !== "undefined") {
-        const p = window.location.pathname;
-        if (p.startsWith("/supervisor")) {
-          localStorage.setItem("paymagic_user", JSON.stringify(DEFAULT_SUPERVISOR_USER));
-          return DEFAULT_SUPERVISOR_USER;
-        }
-      }
       return null;
     } catch {
       return null;
@@ -97,10 +78,6 @@ export default function App() {
       const path = window.location.pathname;
       if (path.startsWith("/supervisor") || path.startsWith("/employee")) {
         setAppMode("portal");
-        if (!loggedInUser && path.startsWith("/supervisor")) {
-          setLoggedInUser(DEFAULT_SUPERVISOR_USER);
-          localStorage.setItem("paymagic_user", JSON.stringify(DEFAULT_SUPERVISOR_USER));
-        }
       } else if (path === "/login") {
         setAppMode("website");
         setShowLoginModal(true);
@@ -112,28 +89,6 @@ export default function App() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [loggedInUser]);
-
-  // Auto-bootstrap JWT token for direct portal deep-links if missing
-  useEffect(() => {
-    if (appMode === "portal" && !localStorage.getItem("paymagic_token")) {
-      const p = typeof window !== "undefined" ? window.location.pathname : "";
-      if (p.startsWith("/employee")) return;
-      if (!p.startsWith("/supervisor")) return;
-      api.post("/auth/login", { email: "PM-SUP-0001", password: "Admin@123" }).then((res) => {
-        if (res && (res.token || res.tokens?.accessToken) && res.user) {
-          const token = res.token || res.tokens.accessToken;
-          localStorage.setItem("paymagic_token", token);
-          if (res.tokens?.refreshToken) {
-            localStorage.setItem("paymagic_refresh_token", res.tokens.refreshToken);
-          }
-          localStorage.setItem("paymagic_user", JSON.stringify(res.user));
-          setLoggedInUser(res.user);
-        }
-      }).catch((err) => {
-        console.warn("Portal direct authentication bootstrap:", err?.message || err);
-      });
-    }
-  }, [appMode]);
 
   const openLogin = () => setShowLoginModal(true);
   const closeLogin = () => {
