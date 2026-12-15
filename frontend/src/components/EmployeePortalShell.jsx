@@ -121,6 +121,18 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const t = setTimeout(() => setErrorMsg(""), 5000);
+    return () => clearTimeout(t);
+  }, [errorMsg]);
+
+  useEffect(() => {
+    if (!successMsg) return;
+    const t = setTimeout(() => setSuccessMsg(""), 5000);
+    return () => clearTimeout(t);
+  }, [successMsg]);
   const [mustChangePassword, setMustChangePassword] = useState(Boolean(user?.mustChangePassword));
   const [newPasswordInput, setNewPasswordInput] = useState("");
   const [confirmPasswordInput, setConfirmPasswordInput] = useState("");
@@ -784,11 +796,7 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
           }}
         >
           {[
-            { id: "queue", label: "Working Queue", icon: Layers, badge: summary.assigned_accounts },
-            { id: "tasks", label: "Priority Tasks & PTP", icon: Calendar, badge: summary.pending_followups },
-            { id: "calls", label: "Call History", icon: PhoneCall },
-            { id: "field", label: "Field Route Visits", icon: MapPin, badge: fieldVisitsList.filter(v => v.status !== "COMPLETED").length },
-            { id: "profile", label: "Profile & Quota", icon: User }
+            { id: "queue", label: "Working Queue", icon: Layers, badge: summary.assigned_accounts }
           ].map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;

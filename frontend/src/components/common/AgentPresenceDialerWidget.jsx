@@ -29,6 +29,7 @@ import {
   quickCheckAudioDevices,
   subscribeToAudioDeviceChanges
 } from "../../services/headsetDetector";
+import "./AgentPresenceDialerWidget.css";
 
 export const BREAK_OPTIONS = [
   { id: "lunch", name: "Lunch Break", icon: "🥪" },
@@ -56,6 +57,12 @@ export default function AgentPresenceDialerWidget({
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showBreakSelector, setShowBreakSelector] = useState(false);
   const [headsetAlert, setHeadsetAlert] = useState("");
+
+  useEffect(() => {
+    if (!headsetAlert) return;
+    const timer = setTimeout(() => setHeadsetAlert(""), 5000);
+    return () => clearTimeout(timer);
+  }, [headsetAlert]);
   const [isCheckingHeadset, setIsCheckingHeadset] = useState(false);
   const [detectedAudioDevice, setDetectedAudioDevice] = useState(null);
   const [headsetHardwareDetails, setHeadsetHardwareDetails] = useState({
@@ -351,33 +358,9 @@ export default function AgentPresenceDialerWidget({
 
       {/* ── 2. POPUP CARD (Appears above the circular button) ── */}
       {isOpen && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: "90px",
-            right: "24px",
-            zIndex: 9999,
-            width: "330px",
-            backgroundColor: "#051336",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
-            borderRadius: "16px",
-            boxShadow: "0 20px 40px rgba(0, 0, 0, 0.6)",
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column"
-          }}
-        >
+        <div className="apdw-popup">
           {/* Popup Header */}
-          <div
-            style={{
-              padding: "14px 16px",
-              borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              backgroundColor: "#020921"
-            }}
-          >
+          <div className="apdw-header">
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <div
                 style={{
@@ -392,10 +375,10 @@ export default function AgentPresenceDialerWidget({
                       : "rgba(239, 68, 68, 0.2)",
                   color:
                     presenceStatus === "ONLINE"
-                      ? "#34d399"
+                      ? "#16a34a"
                       : presenceStatus === "BREAK"
-                      ? "#fbbf24"
-                      : "#f87171",
+                      ? "#d97706"
+                      : "#dc2626",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center"
@@ -404,10 +387,8 @@ export default function AgentPresenceDialerWidget({
                 <PhoneCall style={{ width: "14px", height: "14px" }} />
               </div>
               <div>
-                <div style={{ fontSize: "13px", fontWeight: 700, color: "#ffffff" }}>
-                  Caller &amp; Presence
-                </div>
-                <div style={{ fontSize: "10px", color: "#94a3b8" }}>
+                <div className="apdw-title">Caller &amp; Presence</div>
+                <div className="apdw-subtitle">
                   {presenceStatus === "ONLINE"
                     ? "Online & Available"
                     : presenceStatus === "BREAK"
@@ -422,17 +403,7 @@ export default function AgentPresenceDialerWidget({
               {(presenceStatus === "ONLINE" || presenceStatus === "BREAK") && (
                 <button
                   onClick={() => setShowThreeDotsMenu(!showThreeDotsMenu)}
-                  style={{
-                    padding: "6px",
-                    borderRadius: "6px",
-                    backgroundColor: showThreeDotsMenu ? "rgba(255, 255, 255, 0.12)" : "transparent",
-                    border: "none",
-                    color: "#cbd5e1",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center"
-                  }}
+                  className={`apdw-icon-btn ${showThreeDotsMenu ? "is-active" : ""}`}
                   title="Options"
                 >
                   <MoreVertical style={{ width: "16px", height: "16px" }} />
@@ -440,85 +411,30 @@ export default function AgentPresenceDialerWidget({
               )}
 
               {/* Close (X) button */}
-              <button
-                onClick={() => setIsOpen(false)}
-                style={{
-                  padding: "6px",
-                  borderRadius: "6px",
-                  backgroundColor: "transparent",
-                  border: "none",
-                  color: "#94a3b8",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center"
-                }}
-              >
+              <button onClick={() => setIsOpen(false)} className="apdw-icon-btn">
                 <X style={{ width: "16px", height: "16px" }} />
               </button>
 
               {/* ── 3-DOTS DROPDOWN MENU ── */}
               {showThreeDotsMenu && (
-                <div
-                  style={{
-                    position: "absolute",
-                    top: "32px",
-                    right: "0",
-                    width: "160px",
-                    backgroundColor: "#0a1639",
-                    border: "1px solid rgba(255, 255, 255, 0.15)",
-                    borderRadius: "10px",
-                    padding: "4px",
-                    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.5)",
-                    zIndex: 10000,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "2px"
-                  }}
-                >
+                <div className="apdw-dropdown">
                   {/* When in BREAK: Options are Online, Offline, Profile */}
                   {presenceStatus === "BREAK" ? (
                     <>
                       <button
                         onClick={handleEndBreakToGoOnline}
-                        style={{
-                          width: "100%",
-                          textAlign: "left",
-                          padding: "8px 12px",
-                          borderRadius: "6px",
-                          fontSize: "12px",
-                          fontWeight: 600,
-                          backgroundColor: "transparent",
-                          color: "#34d399",
-                          border: "none",
-                          cursor: "pointer",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px"
-                        }}
+                        className="apdw-dropdown-item"
+                        style={{ color: "#16a34a" }}
                       >
-                        <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#34d399" }} />
+                        <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#16a34a" }} />
                         <span>Online</span>
                       </button>
                       <button
                         onClick={handleEndBreakToGoOffline}
-                        style={{
-                          width: "100%",
-                          textAlign: "left",
-                          padding: "8px 12px",
-                          borderRadius: "6px",
-                          fontSize: "12px",
-                          fontWeight: 600,
-                          backgroundColor: "transparent",
-                          color: "#fb7185",
-                          border: "none",
-                          cursor: "pointer",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px"
-                        }}
+                        className="apdw-dropdown-item"
+                        style={{ color: "#dc2626" }}
                       >
-                        <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#fb7185" }} />
+                        <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#dc2626" }} />
                         <span>Offline</span>
                       </button>
                     </>
@@ -529,21 +445,8 @@ export default function AgentPresenceDialerWidget({
                         setShowBreakSelector(true);
                         setShowThreeDotsMenu(false);
                       }}
-                      style={{
-                        width: "100%",
-                        textAlign: "left",
-                        padding: "8px 12px",
-                        borderRadius: "6px",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        backgroundColor: "transparent",
-                        color: "#fbbf24",
-                        border: "none",
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px"
-                      }}
+                      className="apdw-dropdown-item"
+                      style={{ color: "#d97706" }}
                     >
                       <Coffee style={{ width: "14px", height: "14px" }} />
                       <span>Break</span>
@@ -555,21 +458,7 @@ export default function AgentPresenceDialerWidget({
                       setShowProfileModal(true);
                       setShowThreeDotsMenu(false);
                     }}
-                    style={{
-                      width: "100%",
-                      textAlign: "left",
-                      padding: "8px 12px",
-                      borderRadius: "6px",
-                      fontSize: "12px",
-                      fontWeight: 600,
-                      backgroundColor: "transparent",
-                      color: "#cbd5e1",
-                      border: "none",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "8px"
-                    }}
+                    className="apdw-dropdown-item"
                   >
                     <User style={{ width: "14px", height: "14px" }} />
                     <span>Profile</span>
@@ -580,43 +469,23 @@ export default function AgentPresenceDialerWidget({
           </div>
 
           {/* Popup Content */}
-          <div style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "14px" }}>
-            
+          <div className="apdw-body">
             {/* ── CASE 1: OFFLINE STATUS ── */}
             {presenceStatus === "OFFLINE" && (
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                 {/* Status Indicator */}
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: "8px 12px",
-                    borderRadius: "8px",
-                    backgroundColor: "rgba(239, 68, 68, 0.12)",
-                    border: "1px solid rgba(239, 68, 68, 0.25)"
-                  }}
-                >
-                  <span style={{ fontSize: "11px", fontWeight: 700, color: "#f87171" }}>
-                    Status: Offline
-                  </span>
+                <div className="apdw-status-row is-offline">
+                  <span>Status: Offline</span>
                   <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#ef4444" }} />
                 </div>
 
                 {/* Headset Connection */}
                 <div
+                  className="apdw-surface-card"
                   style={{
-                    padding: "12px 14px",
-                    borderRadius: "10px",
-                    backgroundColor: "#020921",
-                    border: `1px solid ${
-                      isHeadsetConnected
-                        ? "rgba(34, 197, 94, 0.3)"
-                        : "rgba(239, 68, 68, 0.25)"
-                    }`,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between"
+                    borderColor: isHeadsetConnected
+                      ? "rgba(34, 197, 94, 0.35)"
+                      : "rgba(239, 68, 68, 0.3)"
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -624,49 +493,19 @@ export default function AgentPresenceDialerWidget({
                       style={{
                         width: "18px",
                         height: "18px",
-                        color: isHeadsetConnected ? "#34d399" : "#f87171"
+                        color: isHeadsetConnected ? "#16a34a" : "#dc2626"
                       }}
                     />
-                    <span style={{ fontSize: "12px", fontWeight: 600, color: "#ffffff" }}>
-                      Headset Connection
-                    </span>
+                    <span className="apdw-surface-label">Headset Connection</span>
                   </div>
 
-                  <span
-                    style={{
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      color: isHeadsetConnected ? "#34d399" : "#f87171",
-                      backgroundColor: isHeadsetConnected
-                        ? "rgba(34, 197, 94, 0.15)"
-                        : "rgba(239, 68, 68, 0.15)",
-                      padding: "4px 10px",
-                      borderRadius: "6px",
-                      border: `1px solid ${
-                        isHeadsetConnected
-                          ? "rgba(34, 197, 94, 0.3)"
-                          : "rgba(239, 68, 68, 0.3)"
-                      }`
-                    }}
-                  >
+                  <span className={`apdw-headset-pill ${isHeadsetConnected ? "is-connected" : "is-disconnected"}`}>
                     {isHeadsetConnected ? "Connected" : "Not Connected"}
                   </span>
                 </div>
 
                 {headsetAlert && (
-                  <div
-                    style={{
-                      padding: "8px 10px",
-                      borderRadius: "6px",
-                      backgroundColor: "rgba(239, 68, 68, 0.15)",
-                      border: "1px solid rgba(239, 68, 68, 0.3)",
-                      color: "#f87171",
-                      fontSize: "11px",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px"
-                    }}
-                  >
+                  <div className="apdw-alert">
                     <AlertCircle style={{ width: "14px", height: "14px", flexShrink: 0 }} />
                     <span>{headsetAlert}</span>
                   </div>
@@ -676,23 +515,7 @@ export default function AgentPresenceDialerWidget({
                 <button
                   onClick={handleConnectToOnline}
                   disabled={isCheckingHeadset}
-                  style={{
-                    width: "100%",
-                    padding: "10px",
-                    borderRadius: "10px",
-                    backgroundColor: isCheckingHeadset ? "#475569" : "#16a34a",
-                    border: "none",
-                    color: "#ffffff",
-                    fontWeight: 700,
-                    fontSize: "12px",
-                    cursor: isCheckingHeadset ? "wait" : "pointer",
-                    boxShadow: isCheckingHeadset ? "none" : "0 2px 8px rgba(22, 163, 74, 0.3)",
-                    transition: "all 0.15s ease",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "6px"
-                  }}
+                  className="apdw-btn-primary"
                 >
                   {isCheckingHeadset ? (
                     <>
@@ -710,79 +533,27 @@ export default function AgentPresenceDialerWidget({
             {presenceStatus === "ONLINE" && !showBreakSelector && (
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
                 {/* Status Indicator */}
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: "8px 12px",
-                    borderRadius: "8px",
-                    backgroundColor: "rgba(16, 185, 129, 0.15)",
-                    border: "1px solid rgba(16, 185, 129, 0.3)"
-                  }}
-                >
-                  <span style={{ fontSize: "11px", fontWeight: 700, color: "#34d399" }}>
-                    Status: Online &amp; Ready
-                  </span>
+                <div className="apdw-status-row is-online">
+                  <span>Status: Online &amp; Ready</span>
                   <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#22c55e" }} />
                 </div>
 
                 {/* Headset Joined Card */}
-                <div
-                  style={{
-                    padding: "10px 12px",
-                    borderRadius: "8px",
-                    backgroundColor: "#020921",
-                    border: "1px solid rgba(255, 255, 255, 0.08)",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px"
-                  }}
-                >
-                  <CheckCircle2 style={{ width: "16px", height: "16px", color: "#34d399" }} />
-                  <span style={{ fontSize: "11px", color: "#cbd5e1" }}>
+                <div className="apdw-surface-card" style={{ justifyContent: "flex-start" }}>
+                  <CheckCircle2 style={{ width: "16px", height: "16px", color: "#16a34a", flexShrink: 0 }} />
+                  <span className="apdw-subtitle" style={{ fontSize: "12px" }}>
                     Headset joined. Dialer ready for calls.
                   </span>
                 </div>
 
                 {/* Quick Break Button */}
-                <button
-                  onClick={() => setShowBreakSelector(true)}
-                  style={{
-                    width: "100%",
-                    padding: "8px",
-                    borderRadius: "8px",
-                    backgroundColor: "#020921",
-                    border: "1px solid rgba(245, 158, 11, 0.3)",
-                    color: "#fbbf24",
-                    fontWeight: 700,
-                    fontSize: "12px",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "6px"
-                  }}
-                >
+                <button onClick={() => setShowBreakSelector(true)} className="apdw-btn-break">
                   <Coffee style={{ width: "14px", height: "14px" }} />
                   <span>Take Break</span>
                 </button>
 
                 {/* Turn Offline Button */}
-                <button
-                  onClick={handleTurnOffline}
-                  style={{
-                    width: "100%",
-                    padding: "8px",
-                    borderRadius: "8px",
-                    backgroundColor: "rgba(239, 68, 68, 0.15)",
-                    border: "1px solid rgba(239, 68, 68, 0.3)",
-                    color: "#f87171",
-                    fontWeight: 700,
-                    fontSize: "12px",
-                    cursor: "pointer"
-                  }}
-                >
+                <button onClick={handleTurnOffline} className="apdw-btn-offline">
                   Turn Offline
                 </button>
               </div>
@@ -792,18 +563,11 @@ export default function AgentPresenceDialerWidget({
             {presenceStatus === "ONLINE" && showBreakSelector && (
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span style={{ fontSize: "12px", fontWeight: 700, color: "#ffffff" }}>
-                    Select Break Type
-                  </span>
+                  <span className="apdw-title">Select Break Type</span>
                   <button
                     onClick={() => setShowBreakSelector(false)}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      color: "#94a3b8",
-                      fontSize: "11px",
-                      cursor: "pointer"
-                    }}
+                    className="apdw-subtitle"
+                    style={{ background: "none", border: "none", cursor: "pointer" }}
                   >
                     Back
                   </button>
@@ -814,22 +578,7 @@ export default function AgentPresenceDialerWidget({
                     <button
                       key={b.id}
                       onClick={() => handleStartBreak(b.name)}
-                      style={{
-                        padding: "10px 14px",
-                        borderRadius: "8px",
-                        backgroundColor: "#020921",
-                        border: "1px solid rgba(255, 255, 255, 0.08)",
-                        color: "#ffffff",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "10px",
-                        cursor: "pointer",
-                        transition: "all 0.15s ease"
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = "rgba(255, 255, 255, 0.06)")}
-                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "#020921")}
+                      className="apdw-break-option"
                     >
                       <span>{b.icon}</span>
                       <span>{b.name}</span>
@@ -842,165 +591,76 @@ export default function AgentPresenceDialerWidget({
             {/* ── CASE 3: ACTIVE BREAK (e.g. Lunch Break, 00:00:05, Go Online) ── */}
             {presenceStatus === "BREAK" && (
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px", textAlign: "center" }}>
-                
                 {/* Break Name */}
-                <div style={{ fontSize: "16px", fontWeight: 800, color: "#fbbf24" }}>
+                <div style={{ fontSize: "16px", fontWeight: 800, color: "#d97706" }}>
                   {activeBreakType || "Lunch Break"}
                 </div>
 
                 {/* Sub-label: Break time taken */}
-                <div style={{ fontSize: "11px", fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                <div className="apdw-subtitle" style={{ fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em" }}>
                   Break time taken
                 </div>
 
                 {/* Digital Running Timer */}
-                <div
-                  style={{
-                    fontFamily: "monospace",
-                    fontSize: "26px",
-                    fontWeight: 800,
-                    color: "#ffffff",
-                    padding: "6px 16px",
-                    borderRadius: "8px",
-                    backgroundColor: "#020921",
-                    border: "1px solid rgba(245, 158, 11, 0.3)",
-                    letterSpacing: "0.08em"
-                  }}
-                >
-                  {formatTimer(breakSeconds)}
-                </div>
+                <div className="apdw-timer-box">{formatTimer(breakSeconds)}</div>
 
                 {headsetAlert && (
-                  <div
-                    style={{
-                      padding: "8px 10px",
-                      borderRadius: "6px",
-                      backgroundColor: "rgba(239, 68, 68, 0.15)",
-                      border: "1px solid rgba(239, 68, 68, 0.3)",
-                      color: "#f87171",
-                      fontSize: "11px",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      width: "100%",
-                      boxSizing: "border-box"
-                    }}
-                  >
+                  <div className="apdw-alert">
                     <AlertCircle style={{ width: "14px", height: "14px", flexShrink: 0 }} />
                     <span>{headsetAlert}</span>
                   </div>
                 )}
 
                 {/* Primary Button: Go Online */}
-                <button
-                  onClick={handleEndBreakToGoOnline}
-                  style={{
-                    width: "100%",
-                    padding: "10px",
-                    borderRadius: "10px",
-                    backgroundColor: "#16a34a",
-                    border: "none",
-                    color: "#ffffff",
-                    fontWeight: 700,
-                    fontSize: "13px",
-                    cursor: "pointer",
-                    boxShadow: "0 2px 8px rgba(22, 163, 74, 0.3)"
-                  }}
-                >
+                <button onClick={handleEndBreakToGoOnline} className="apdw-btn-primary">
                   Go Online
                 </button>
               </div>
             )}
-
           </div>
         </div>
       )}
 
       {/* ── 3. PROFILE MODAL (Triggered via 3-dots Profile click) ── */}
       {showProfileModal && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 10001,
-            backgroundColor: "rgba(0, 0, 0, 0.7)",
-            backdropFilter: "blur(4px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "16px"
-          }}
-        >
-          <div
-            style={{
-              width: "100%",
-              maxWidth: "360px",
-              backgroundColor: "#051336",
-              border: "1px solid rgba(255, 255, 255, 0.12)",
-              borderRadius: "16px",
-              padding: "20px",
-              boxShadow: "0 20px 40px rgba(0, 0, 0, 0.5)",
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px"
-            }}
-          >
+        <div className="apdw-modal-backdrop">
+          <div className="apdw-modal-card">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <User style={{ width: "18px", height: "18px", color: "#60a5fa" }} />
-                <h3 style={{ fontSize: "15px", fontWeight: 700, color: "#ffffff", margin: 0 }}>
+                <User style={{ width: "18px", height: "18px", color: "#3b82f6" }} />
+                <h3 className="apdw-title" style={{ fontSize: "15px", margin: 0 }}>
                   Agent Profile
                 </h3>
               </div>
-              <button
-                onClick={() => setShowProfileModal(false)}
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "#94a3b8",
-                  cursor: "pointer",
-                  padding: "4px"
-                }}
-              >
+              <button onClick={() => setShowProfileModal(false)} className="apdw-icon-btn">
                 <X style={{ width: "16px", height: "16px" }} />
               </button>
             </div>
 
-            <div
-              style={{
-                padding: "12px 14px",
-                borderRadius: "10px",
-                backgroundColor: "#020921",
-                border: "1px solid rgba(255, 255, 255, 0.08)",
-                display: "flex",
-                flexDirection: "column",
-                gap: "8px",
-                fontSize: "12px"
-              }}
-            >
+            <div className="apdw-profile-box">
               <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <span style={{ color: "#94a3b8" }}>Name:</span>
-                <span style={{ fontWeight: 700, color: "#ffffff" }}>{user?.fullName || user?.name || "Priya Talekar"}</span>
+                <span className="apdw-subtitle">Name:</span>
+                <span className="apdw-surface-label" style={{ fontWeight: 700 }}>{user?.fullName || user?.name || "Priya Talekar"}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <span style={{ color: "#94a3b8" }}>Employee ID:</span>
-                <span style={{ fontFamily: "monospace", color: "#60a5fa" }}>{user?.employeeId || "PM-CAL-0001"}</span>
+                <span className="apdw-subtitle">Employee ID:</span>
+                <span style={{ fontFamily: "monospace", color: "#3b82f6", fontWeight: 700 }}>{user?.employeeId || "PM-CAL-0001"}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <span style={{ color: "#94a3b8" }}>Role:</span>
-                <span style={{ fontWeight: 600, color: "#cbd5e1" }}>{user?.role || "CALLER"}</span>
+                <span className="apdw-subtitle">Role:</span>
+                <span className="apdw-surface-label">{user?.role || "CALLER"}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
-                <span style={{ color: "#94a3b8" }}>Status:</span>
+                <span className="apdw-subtitle">Status:</span>
                 <span
                   style={{
                     fontWeight: 700,
                     color:
                       presenceStatus === "ONLINE"
-                        ? "#34d399"
+                        ? "#16a34a"
                         : presenceStatus === "BREAK"
-                        ? "#fbbf24"
-                        : "#f87171"
+                        ? "#d97706"
+                        : "#dc2626"
                   }}
                 >
                   {presenceStatus}
@@ -1008,20 +668,7 @@ export default function AgentPresenceDialerWidget({
               </div>
             </div>
 
-            <button
-              onClick={() => setShowProfileModal(false)}
-              style={{
-                width: "100%",
-                padding: "8px",
-                borderRadius: "8px",
-                backgroundColor: "rgba(255, 255, 255, 0.08)",
-                border: "1px solid rgba(255, 255, 255, 0.12)",
-                color: "#ffffff",
-                fontWeight: 700,
-                fontSize: "12px",
-                cursor: "pointer"
-              }}
-            >
+            <button onClick={() => setShowProfileModal(false)} className="apdw-btn-close">
               Close
             </button>
           </div>

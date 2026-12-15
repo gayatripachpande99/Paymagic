@@ -697,6 +697,140 @@ function normalizeLoanValue(val) {
   return String(val).trim().toUpperCase();
 }
 
+async function annotateRecordsWithDuplicates(campaign, currentRecords, requestedColumn = "") {
+  const campaignId = campaign.id;
+  const fileColumns = Array.isArray(campaign.file_columns) ? campaign.file_columns : [];
+  const autoDetectedColumn = detectLoanNumberColumn(fileColumns);
+  let matchColumn = campaign.loan_column || autoDetectedColumn;
+  if (requestedColumn) {
+    if (!fileColumns.includes(requestedColumn)) {
+      const err = new Error(`Column "${requestedColumn}" does not exist in this campaign file.`);
+      err.statusCode = 400;
+      throw err;
+    }
+    matchColumn = requestedColumn;
+  }
+
+  const previousMatchMap = new Map();
+  const registerPrevious = (value, info) => {
+    const key = normalizeLoanValue(value);
+    if (key && !previousMatchMap.has(key)) previousMatchMap.set(key, info);
+  };
+  const extractPreviousValue = (rowData, prevCampaign) => {
+    if (requestedColumn) {
+      return normalizeLoanValue(rowData?.[requestedColumn]);
+    }
+    const prevCols = prevCampaign?.file_columns || [];
+    const prevLoanCol = prevCampaign?.loan_column || detectLoanNumberColumn(prevCols);
+    return prevLoanCol ? normalizeLoanValue(rowData?.[prevLoanCol]) : "";
+  };
+
+  if (matchColumn) {
+    if (db.isPgActive()) {
+      const workRes = await db.query(`SELECT created_at FROM works WHERE id = $1`, [campaign.work_id]);
+      const workCreatedAt = workRes.rows[0]?.created_at || null;
+
+      const prevRes = await db.query(
+        `SELECT r.id AS record_id, r.campaign_id, r.row_index, r.row_data, r.status,
+                r.created_at AS record_created_at,
+                cmp.name AS campaign_name, cmp.created_at AS campaign_created_at,
+                cmp.file_columns, cmp.loan_column, cmp.work_id,
+                w.created_at AS work_created_at
+         FROM campaign_records r
+         JOIN campaigns cmp ON cmp.id = r.campaign_id
+         LEFT JOIN works w ON w.id = cmp.work_id
+         WHERE r.campaign_id <> $1
+           AND (
+             cmp.work_id = $2
+             OR ($3::timestamp IS NOT NULL AND w.created_at IS NOT NULL AND w.created_at <= $3)
+             OR ($3::timestamp IS NULL AND cmp.created_at <= $4)
+           )
+         ORDER BY COALESCE(w.created_at, cmp.created_at) DESC, cmp.created_at DESC, r.row_index ASC`,
+        [campaignId, campaign.work_id, workCreatedAt, campaign.created_at]
+      );
+      prevRes.rows.forEach((row) => {
+        const data = parseJsonField(row.row_data, {});
+        const prevCols = parseJsonField(row.file_columns, []);
+        const val = extractPreviousValue(data, { file_columns: prevCols, loan_column: row.loan_column });
+        if (val) {
+          registerPrevious(val, {
+            record_id: row.record_id,
+            campaign_id: row.campaign_id,
+            campaign_name: row.campaign_name,
+            campaign_created_at: row.campaign_created_at,
+            work_id: row.work_id,
+            work_created_at: row.work_created_at,
+            row_index: row.row_index,
+            row_data: data,
+            status: row.status,
+            created_at: row.record_created_at,
+            file_columns: prevCols,
+            loan_column: row.loan_column || null
+          });
+        }
+      });
+    } else {
+      const workMap = new Map((memoryStore.works || []).map((w) => [w.id, w]));
+      const currentWork = workMap.get(campaign.work_id);
+      const workCreatedMs = currentWork?.created_at ? new Date(currentWork.created_at).getTime() : null;
+      const campaignCreatedMs = new Date(campaign.created_at).getTime();
+
+      const inDuplicateScope = (c) => {
+        if (c.id === campaignId) return false;
+        if (c.work_id === campaign.work_id) return true;
+        if (workCreatedMs != null) {
+          const prevWork = workMap.get(c.work_id);
+          return Boolean(prevWork?.created_at) && new Date(prevWork.created_at).getTime() <= workCreatedMs;
+        }
+        return new Date(c.created_at).getTime() <= campaignCreatedMs;
+      };
+      const scopeTime = (c) => {
+        const w = workMap.get(c.work_id);
+        return new Date(w?.created_at || c.created_at).getTime();
+      };
+
+      const prevCampaigns = memoryStore.campaigns
+        .filter(inDuplicateScope)
+        .sort((a, b) => scopeTime(b) - scopeTime(a) || new Date(b.created_at) - new Date(a.created_at));
+      prevCampaigns.forEach((prevCmp) => {
+        memoryStore.campaign_records
+          .filter((r) => r.campaign_id === prevCmp.id)
+          .forEach((r) => {
+            const val = extractPreviousValue(r.row_data, prevCmp);
+            if (val) {
+              const prevWork = workMap.get(prevCmp.work_id);
+              registerPrevious(val, {
+                record_id: r.id,
+                campaign_id: prevCmp.id,
+                campaign_name: prevCmp.name,
+                campaign_created_at: prevCmp.created_at,
+                work_id: prevCmp.work_id,
+                work_created_at: prevWork?.created_at || null,
+                row_index: r.row_index,
+                row_data: r.row_data,
+                status: r.status,
+                created_at: r.created_at || r.proceeded_at || null,
+                file_columns: prevCmp.file_columns || [],
+                loan_column: prevCmp.loan_column || null
+              });
+            }
+          });
+      });
+    }
+  }
+
+  let duplicateCount = 0;
+  const records = currentRecords.map((rec) => {
+    const key = matchColumn ? normalizeLoanValue(rec.row_data?.[matchColumn]) : "";
+    const previousMatch = key ? previousMatchMap.get(key) || null : null;
+    const isDuplicate = Boolean(previousMatch);
+    if (isDuplicate) duplicateCount += 1;
+    return { ...rec, is_duplicate: isDuplicate, previous_match: previousMatch };
+  });
+
+  return { matchColumn, autoDetectedColumn, duplicateCount, records };
+}
+
 export const getCampaignViewFile = async (req, res) => {
   try {
     ensureMemoryStore();
@@ -736,152 +870,26 @@ export const getCampaignViewFile = async (req, res) => {
         .sort((a, b) => a.row_index - b.row_index);
     }
 
-    // Resolve which column to dedupe on: explicit ?column= wins, else the loan column
-    // chosen at campaign creation, else auto-detect
-    const fileColumns = Array.isArray(campaign.file_columns) ? campaign.file_columns : [];
-    const autoDetectedColumn = detectLoanNumberColumn(fileColumns);
-    let matchColumn = campaign.loan_column || autoDetectedColumn;
-    if (requestedColumn) {
-      if (!fileColumns.includes(requestedColumn)) {
-        return res.status(400).json({
-          success: false,
-          message: `Column "${requestedColumn}" does not exist in this campaign file.`
-        });
+    let analysis;
+    try {
+      analysis = await annotateRecordsWithDuplicates(campaign, currentRecords, requestedColumn);
+    } catch (colErr) {
+      if (colErr.statusCode === 400) {
+        return res.status(400).json({ success: false, message: colErr.message });
       }
-      matchColumn = requestedColumn;
+      throw colErr;
     }
-
-    // Build map: normalized value -> most recent previous record info
-    const previousMatchMap = new Map();
-    const registerPrevious = (value, info) => {
-      const key = normalizeLoanValue(value);
-      if (key && !previousMatchMap.has(key)) previousMatchMap.set(key, info);
-    };
-    const extractPreviousValue = (rowData, prevCampaign) => {
-      if (requestedColumn) {
-        return normalizeLoanValue(rowData?.[requestedColumn]);
-      }
-      const prevCols = prevCampaign?.file_columns || [];
-      const prevLoanCol = prevCampaign?.loan_column || detectLoanNumberColumn(prevCols);
-      return prevLoanCol ? normalizeLoanValue(rowData?.[prevLoanCol]) : "";
-    };
-
-    if (matchColumn) {
-      if (db.isPgActive()) {
-        // Duplicate scope: all campaigns in the SAME work + campaigns in PREVIOUS works
-        // (works created on/before this campaign's work). Falls back to campaign
-        // created_at ordering when the parent work row is missing.
-        const workRes = await db.query(`SELECT created_at FROM works WHERE id = $1`, [campaign.work_id]);
-        const workCreatedAt = workRes.rows[0]?.created_at || null;
-
-        const prevRes = await db.query(
-          `SELECT r.id AS record_id, r.campaign_id, r.row_index, r.row_data, r.status,
-                  r.created_at AS record_created_at,
-                  cmp.name AS campaign_name, cmp.created_at AS campaign_created_at,
-                  cmp.file_columns, cmp.loan_column, cmp.work_id,
-                  w.created_at AS work_created_at
-           FROM campaign_records r
-           JOIN campaigns cmp ON cmp.id = r.campaign_id
-           LEFT JOIN works w ON w.id = cmp.work_id
-           WHERE r.campaign_id <> $1
-             AND (
-               cmp.work_id = $2
-               OR ($3::timestamp IS NOT NULL AND w.created_at IS NOT NULL AND w.created_at <= $3)
-               OR ($3::timestamp IS NULL AND cmp.created_at <= $4)
-             )
-           ORDER BY COALESCE(w.created_at, cmp.created_at) DESC, cmp.created_at DESC, r.row_index ASC`,
-          [campaignId, campaign.work_id, workCreatedAt, campaign.created_at]
-        );
-        prevRes.rows.forEach((row) => {
-          const data = parseJsonField(row.row_data, {});
-          const prevCols = parseJsonField(row.file_columns, []);
-          const val = extractPreviousValue(data, { file_columns: prevCols, loan_column: row.loan_column });
-          if (val) {
-            registerPrevious(val, {
-              record_id: row.record_id,
-              campaign_id: row.campaign_id,
-              campaign_name: row.campaign_name,
-              campaign_created_at: row.campaign_created_at,
-              work_id: row.work_id,
-              work_created_at: row.work_created_at,
-              row_index: row.row_index,
-              row_data: data,
-              status: row.status,
-              created_at: row.record_created_at,
-              file_columns: prevCols,
-              loan_column: row.loan_column || null
-            });
-          }
-        });
-      } else {
-        const workMap = new Map((memoryStore.works || []).map((w) => [w.id, w]));
-        const currentWork = workMap.get(campaign.work_id);
-        const workCreatedMs = currentWork?.created_at ? new Date(currentWork.created_at).getTime() : null;
-        const campaignCreatedMs = new Date(campaign.created_at).getTime();
-
-        const inDuplicateScope = (c) => {
-          if (c.id === campaignId) return false;
-          if (c.work_id === campaign.work_id) return true;
-          if (workCreatedMs != null) {
-            const prevWork = workMap.get(c.work_id);
-            return Boolean(prevWork?.created_at) && new Date(prevWork.created_at).getTime() <= workCreatedMs;
-          }
-          return new Date(c.created_at).getTime() <= campaignCreatedMs;
-        };
-        const scopeTime = (c) => {
-          const w = workMap.get(c.work_id);
-          return new Date(w?.created_at || c.created_at).getTime();
-        };
-
-        const prevCampaigns = memoryStore.campaigns
-          .filter(inDuplicateScope)
-          .sort((a, b) => scopeTime(b) - scopeTime(a) || new Date(b.created_at) - new Date(a.created_at));
-        prevCampaigns.forEach((prevCmp) => {
-          memoryStore.campaign_records
-            .filter((r) => r.campaign_id === prevCmp.id)
-            .forEach((r) => {
-              const val = extractPreviousValue(r.row_data, prevCmp);
-              if (val) {
-                const prevWork = workMap.get(prevCmp.work_id);
-                registerPrevious(val, {
-                  record_id: r.id,
-                  campaign_id: prevCmp.id,
-                  campaign_name: prevCmp.name,
-                  campaign_created_at: prevCmp.created_at,
-                  work_id: prevCmp.work_id,
-                  work_created_at: prevWork?.created_at || null,
-                  row_index: r.row_index,
-                  row_data: r.row_data,
-                  status: r.status,
-                  created_at: r.created_at || r.proceeded_at || null,
-                  file_columns: prevCmp.file_columns || [],
-                  loan_column: prevCmp.loan_column || null
-                });
-              }
-            });
-        });
-      }
-    }
-
-    let duplicateCount = 0;
-    const records = currentRecords.map((rec) => {
-      const key = matchColumn ? normalizeLoanValue(rec.row_data?.[matchColumn]) : "";
-      const previousMatch = key ? previousMatchMap.get(key) || null : null;
-      const isDuplicate = Boolean(previousMatch);
-      if (isDuplicate) duplicateCount += 1;
-      return { ...rec, is_duplicate: isDuplicate, previous_match: previousMatch };
-    });
 
     return res.status(200).json({
       success: true,
       data: {
         campaign,
-        matchColumn,
-        autoDetectedColumn,
+        matchColumn: analysis.matchColumn,
+        autoDetectedColumn: analysis.autoDetectedColumn,
         totalRecords: currentRecords.length,
-        duplicateCount,
-        newRecordsCount: currentRecords.length - duplicateCount,
-        records
+        duplicateCount: analysis.duplicateCount,
+        newRecordsCount: currentRecords.length - analysis.duplicateCount,
+        records: analysis.records
       }
     });
   } catch (err) {
@@ -939,7 +947,11 @@ export const getCampaignDetails = async (req, res) => {
       assignments = memoryStore.agent_assignments.filter((a) => a.campaign_id === campaignId);
     }
 
-    return res.status(200).json({ success: true, data: { campaign, records, assignments } });
+    const analysis = await annotateRecordsWithDuplicates(campaign, records);
+    return res.status(200).json({
+      success: true,
+      data: { campaign, records: analysis.records, assignments }
+    });
   } catch (err) {
     console.error("Supervisor getCampaignDetails error:", err);
     return res.status(500).json({ success: false, message: "Failed to load campaign details." });

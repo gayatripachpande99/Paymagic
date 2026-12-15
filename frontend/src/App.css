@@ -129,7 +129,7 @@ body {
 .brand-icon {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #ffffff;
   display: flex;
   align-items: center;
@@ -143,7 +143,7 @@ body {
 .brand-icon-lg {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: 8px;
 }
 
 /* Logo image inside brand-icon */
@@ -165,7 +165,7 @@ body {
   width: 72px;
   height: 72px;
   object-fit: contain;
-  border-radius: 18px;
+  border-radius: 8px;
   background: #ffffff;
   padding: 6px;
   box-shadow: 0 8px 24px rgba(0, 51, 153, 0.25);
@@ -711,7 +711,7 @@ body {
   padding: 12px 18px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 14px;
+  border-radius: 8px;
   transition: all var(--transition);
 }
 
@@ -724,7 +724,7 @@ body {
 .pillar-icon {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -765,7 +765,7 @@ body {
 .metric-icon {
   width: 46px;
   height: 46px;
-  border-radius: 12px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -888,7 +888,7 @@ body {
   height: 52px;
   background: linear-gradient(135deg, rgba(37,99,235,0.2), rgba(124,58,237,0.2));
   border: 1px solid rgba(59,130,246,0.2);
-  border-radius: 14px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1227,7 +1227,7 @@ body {
 .compliance-charter-card {
   background: linear-gradient(135deg, rgba(15, 23, 62, 0.95), rgba(5, 11, 32, 0.98));
   border: 1px solid rgba(99, 102, 241, 0.3);
-  border-radius: 28px;
+  border-radius: 8px;
   padding: 48px 36px;
   position: relative;
   overflow: hidden;
@@ -1731,7 +1731,7 @@ footer {
 
 .role-icon-wrapper {
   width: 48px; height: 48px;
-  border-radius: 13px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2099,7 +2099,7 @@ footer {
 
   .founder-card {
     padding: 28px 20px;
-    border-radius: 20px;
+    border-radius: 8px;
     width: 100%;
   }
 
@@ -2135,7 +2135,7 @@ footer {
 
   .compliance-charter-card {
     padding: 32px 20px;
-    border-radius: 20px;
+    border-radius: 8px;
   }
 
   .compliance-features-grid {
@@ -2166,7 +2166,7 @@ footer {
 
   .compliance-charter-card {
     padding: 24px 16px;
-    border-radius: 16px;
+    border-radius: 8px;
   }
 
   .compliance-title {
@@ -2297,13 +2297,13 @@ footer {
   padding: 12px;
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 14px;
+  border-radius: 8px;
 }
 
 .user-avatar-circle {
   width: 42px;
   height: 42px;
-  border-radius: 12px;
+  border-radius: 8px;
   background: linear-gradient(135deg, #2563eb, #7c3aed);
   color: white;
   font-weight: 700;
@@ -2356,7 +2356,7 @@ footer {
   align-items: center;
   gap: 12px;
   padding: 11px 14px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   border: none;
   color: #94a3b8;
@@ -2490,7 +2490,7 @@ footer {
 .portal-card {
   background: rgba(4, 15, 58, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 18px;
+  border-radius: 8px;
   padding: 24px;
   margin-bottom: 24px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -2570,7 +2570,7 @@ footer {
   align-items: center;
   gap: 10px;
   padding: 12px 18px;
-  border-radius: 12px;
+  border-radius: 8px;
   font-size: 13.5px;
   font-weight: 500;
   margin-bottom: 20px;
@@ -2611,7 +2611,7 @@ footer {
   padding: 9px 14px 9px 38px;
   background: rgba(2, 11, 46, 0.7);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: 8px;
   color: #ffffff;
   font-size: 13px;
   outline: none;
@@ -2640,7 +2640,7 @@ footer {
   border: 1px solid rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .topbar-welcome h2 {
@@ -2669,7 +2669,7 @@ footer {
   padding: 6px 14px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
+  border-radius: 8px;
   font-size: 12.5px;
   color: #e2e8f0;
 }
@@ -2717,7 +2717,7 @@ footer {
   align-items: center;
   gap: 10px;
   padding: 12px 18px;
-  border-radius: 12px;
+  border-radius: 8px;
   font-size: 13.5px;
   margin-bottom: 24px;
 }
@@ -2740,7 +2740,7 @@ footer {
   background: linear-gradient(135deg, rgba(7, 18, 69, 0.9), rgba(4, 15, 58, 0.95));
   border: 1px solid rgba(59, 130, 246, 0.3);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 24px rgba(59, 130, 246, 0.15);
-  border-radius: 20px;
+  border-radius: 8px;
   padding: 30px;
   margin-bottom: 28px;
   overflow: hidden;
@@ -2782,7 +2782,7 @@ footer {
   align-items: center;
   gap: 8px;
   padding: 6px 16px;
-  border-radius: 20px;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 700;
 }
@@ -2830,7 +2830,7 @@ footer {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.06);
   padding: 16px 20px;
-  border-radius: 14px;
+  border-radius: 8px;
 }
 
 .metric-title {
@@ -2868,7 +2868,7 @@ footer {
   justify-content: center;
   gap: 10px;
   padding: 16px 24px;
-  border-radius: 12px;
+  border-radius: 8px;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: 0.5px;
@@ -2911,7 +2911,7 @@ footer {
   padding: 14px 20px;
   background: rgba(16, 185, 129, 0.1);
   border: 1px solid rgba(16, 185, 129, 0.3);
-  border-radius: 12px;
+  border-radius: 8px;
   color: #6ee7b7;
   font-size: 14px;
   font-weight: 600;
@@ -2933,13 +2933,13 @@ footer {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.07);
   padding: 20px;
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
 .stat-icon-wrap {
   width: 46px;
   height: 46px;
-  border-radius: 12px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2979,7 +2979,7 @@ footer {
 .portal-table-container {
   background: rgba(4, 15, 58, 0.65);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
+  border-radius: 8px;
   padding: 16px 20px;
   margin-bottom: 24px;
   overflow-x: auto;
@@ -3046,7 +3046,7 @@ footer {
   font-size: 12px;
   font-weight: 700;
   padding: 4px 12px;
-  border-radius: 12px;
+  border-radius: 8px;
   background: rgba(59, 130, 246, 0.15);
   color: #60a5fa;
 }
@@ -3109,7 +3109,7 @@ footer {
 .status-pill {
   display: inline-block;
   padding: 3px 10px;
-  border-radius: 12px;
+  border-radius: 8px;
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -3138,7 +3138,7 @@ footer {
 .profile-card {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 18px;
+  border-radius: 8px;
   padding: 28px;
 }
 
@@ -3154,7 +3154,7 @@ footer {
 .profile-large-avatar {
   width: 72px;
   height: 72px;
-  border-radius: 20px;
+  border-radius: 8px;
   background: linear-gradient(135deg, #2563eb, #7c3aed);
   color: white;
   font-size: 26px;
@@ -3226,7 +3226,7 @@ footer {
   justify-content: space-between;
   padding: 12px;
   background: rgba(255, 255, 255, 0.02);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .security-row strong {
@@ -3249,7 +3249,7 @@ footer {
 .leave-form-card, .leave-balance-card {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 18px;
+  border-radius: 8px;
   padding: 28px;
 }
 
@@ -3257,7 +3257,7 @@ footer {
   width: 100%;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 12px 14px;
   color: white;
   font-size: 13.5px;
@@ -3292,7 +3292,7 @@ footer {
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid rgba(255, 255, 255, 0.06);
   padding: 16px;
-  border-radius: 12px;
+  border-radius: 8px;
   text-align: center;
 }
 
@@ -3317,7 +3317,7 @@ footer {
 .leave-req-item {
   padding: 12px;
   background: rgba(255, 255, 255, 0.02);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .leave-req-top {
@@ -3348,7 +3348,7 @@ footer {
 .doc-card {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 16px;
+  border-radius: 8px;
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -3400,7 +3400,7 @@ footer {
 .admin-kpi-card {
   background: rgba(4, 15, 58, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
+  border-radius: 8px;
   padding: 18px 20px;
   display: flex;
   align-items: center;
@@ -3420,7 +3420,7 @@ footer {
 .admin-kpi-card .kpi-icon-wrap {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3453,7 +3453,7 @@ footer {
   gap: 8px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 8px 14px;
   flex: 1;
   max-width: 360px;
@@ -3476,7 +3476,7 @@ footer {
 .filter-select {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 8px 14px;
   color: #cbd5e1;
   font-size: 13px;
@@ -3540,7 +3540,7 @@ footer {
   padding: 8px 18px;
   font-size: 13px;
   font-weight: 700;
-  border-radius: 10px;
+  border-radius: 8px;
   box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
 }
 
@@ -3560,7 +3560,7 @@ footer {
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: #cbd5e1;
   padding: 8px 16px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -3770,7 +3770,7 @@ footer {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .stat-badge {
@@ -3992,13 +3992,13 @@ footer {
 
   .portal-card {
     padding: 18px !important;
-    border-radius: 14px !important;
+    border-radius: 8px !important;
     margin-bottom: 18px !important;
   }
 
   .portal-table-container {
     padding: 12px 14px !important;
-    border-radius: 14px !important;
+    border-radius: 8px !important;
   }
 
   .card-header {
@@ -4218,7 +4218,7 @@ footer {
 .case-allocation-page .case-kpi-card {
   background: var(--pm-bg-card);
   border: 1px solid var(--pm-border);
-  border-radius: 18px;
+  border-radius: 8px;
   padding: 22px 24px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -4237,7 +4237,7 @@ footer {
 .case-allocation-page .case-operations-box {
   background: var(--pm-bg-card);
   border: 1px solid var(--pm-border);
-  border-radius: 18px;
+  border-radius: 8px;
   padding: 20px 24px;
   margin-top: 14px;
   margin-bottom: 20px;
@@ -4253,13 +4253,13 @@ footer {
 .case-allocation-page .case-status-tabs-box button {
   min-height: 38px;
   padding: 7px 14px;
-  border-radius: 12px;
+  border-radius: 8px;
   font-size: 12px;
 }
 
 /* 4. Delinquent Case Table Card & Audit Feed */
 .case-allocation-page .case-table-card {
-  border-radius: 18px;
+  border-radius: 8px;
   background: var(--pm-bg-card);
   border: 1px solid var(--pm-border);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -4289,7 +4289,7 @@ footer {
 }
 
 .case-allocation-page .case-audit-box {
-  border-radius: 18px;
+  border-radius: 8px;
   background: var(--pm-bg-card);
   border: 1px solid var(--pm-border);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -4335,18 +4335,18 @@ footer {
 @media (max-width: 640px) {
   .case-allocation-page .case-kpi-card {
     padding: 14px;
-    border-radius: 14px;
+    border-radius: 8px;
   }
   .case-allocation-page .case-operations-box {
     padding: 14px;
-    border-radius: 14px;
+    border-radius: 8px;
   }
   .case-allocation-page .case-audit-box {
     padding: 14px;
-    border-radius: 14px;
+    border-radius: 8px;
   }
   .case-allocation-page .case-table-card {
-    border-radius: 14px;
+    border-radius: 8px;
   }
 }
 
@@ -5069,7 +5069,7 @@ html, body, #root, .website, .admin-portal, .employee-portal {
     align-items: center;
     justify-content: space-between;
     padding: 10px 14px;
-    border-radius: 10px;
+    border-radius: 8px;
     margin-bottom: 6px;
     border: 1px solid var(--border);
   }
@@ -5261,7 +5261,7 @@ html, body, #root, .website, .admin-portal, .employee-portal {
     margin: 16px auto !important;
     max-height: 90vh !important;
     overflow-y: auto !important;
-    border-radius: 16px !important;
+    border-radius: 8px !important;
   }
 }
 

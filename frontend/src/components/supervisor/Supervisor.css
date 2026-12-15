@@ -294,6 +294,84 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #60a5fa;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.ssup-breadcrumb-link {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ssup-breadcrumb-link:hover {
+  text-decoration: underline;
+  color: #93c5fd;
+}
+
+.ssup-search-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 380px;
+}
+
+.ssup-search-icon {
+  position: absolute;
+  left: 11px;
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.ssup-search-input {
+  width: 100%;
+  padding: 8px 34px 8px 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border-main);
+  background-color: var(--input-bg, var(--card-bg-main));
+  color: var(--text-main);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ssup-search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.ssup-search-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.ssup-search-clear {
+  position: absolute;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ssup-search-clear:hover {
+  color: var(--text-main);
+  background: rgba(148, 163, 184, 0.15);
 }
 
 .ssup-clients-grid {
@@ -560,7 +638,7 @@
 
 .ssup-modal-close {
   padding: 6px;
-  border-radius: 10px;
+  border-radius: 8px;
   border: 1px solid var(--border-main);
   background-color: var(--bg-surface);
   color: var(--muted-text-main);
@@ -609,7 +687,7 @@
 /* ── Create Campaign Modal Controls ── */
 .ssup-error-box {
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid rgba(239, 68, 68, 0.35);
   color: #f87171;
@@ -1254,8 +1332,76 @@
   .ssup-modal-footer {
     flex-wrap: wrap;
   }
+  .ssup-modal-footer .ssup-btn {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
   .ssup-assign-toolbar {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+.ssup-modal-wide {
+  max-width: 780px;
+}
+
+.ssup-proceed-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 10px;
+}
+
+.ssup-proceed-detail-item {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-main);
+  min-width: 0;
+}
+
+.ssup-proceed-detail-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-text-main);
+}
+
+.ssup-proceed-detail-value {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-top: 3px;
+  word-break: break-word;
+}
+
+.ssup-call-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ssup-call-phone-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ssup-poll-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ssup-poll-grid .ssup-btn {
+  flex: 1 1 140px;
+  justify-content: center;
+}
+
+@media (max-width: 520px) {
+  .ssup-call-controls .ssup-btn {
+    width: 100%;
+    justify-content: center;
   }
 }

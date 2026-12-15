@@ -608,20 +608,8 @@ export function CreateCampaignModal({ client, editingCampaign = null, onClose, o
             </div>
           )}
 
-          {/* Immutable File Section */}
-          {isEdit ? (
-            <div className="ssup-upload-box">
-              <div className="ssup-upload-header">
-                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <Lock className="w-4 h-4 text-amber-400" />
-                  <span>{editingCampaign.file_name} ({editingCampaign.total_records} records)</span>
-                </span>
-                <span className="ssup-lock-pill">
-                  <Lock className="w-3 h-3" /> Locked • Read-Only
-                </span>
-              </div>
-            </div>
-          ) : (
+          {/* Immutable File Section (Create only) */}
+          {!isEdit && (
             <div className="ssup-upload-box">
               <div className="ssup-upload-header">
                 <label className="text-xs font-bold text-foreground flex items-center gap-1.5">

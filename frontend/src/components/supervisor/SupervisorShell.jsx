@@ -21,7 +21,9 @@ import {
   Square,
   Send,
   Edit3,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Search,
+  X
 } from "lucide-react";
 import {
   CreateAgentModal,
@@ -44,6 +46,8 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
   const [campaignAssignments, setCampaignAssignments] = useState([]);
   const [viewFileData, setViewFileData] = useState(null);
   const [viewFileFilter, setViewFileFilter] = useState("all");
+  const [viewFileSearch, setViewFileSearch] = useState("");
+  const [assignSearch, setAssignSearch] = useState("");
   const [duplicateDetail, setDuplicateDetail] = useState(null);
   const [agents, setAgents] = useState([]);
 
@@ -97,8 +101,19 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
 
   const notify = (msg, type = "success") => {
     setToast({ msg, type });
-    setTimeout(() => setToast(null), 4000);
   };
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!createdAgentCreds) return;
+    const timer = setTimeout(() => setCreatedAgentCreds(null), 5000);
+    return () => clearTimeout(timer);
+  }, [createdAgentCreds]);
 
   const loadWorks = useCallback(async () => {
     try {
@@ -192,6 +207,7 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
       setSelectedAgentId("");
       setSelectedColumns(cmp.file_columns || []);
       setSelectedRecordIds([]);
+      setAssignSearch("");
       setView("campaign_assign");
       const wId = workIdOverride || selectedWork?.id || cmp.work_id;
       const cId = clientIdOverride || selectedClient?.id || cmp.client_id;
@@ -213,6 +229,7 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
       setSelectedCampaign(cmp);
       setViewFileData(payload);
       setViewFileFilter("all");
+      setViewFileSearch("");
       setDuplicateDetail(null);
       setView("campaign_view_file");
       const wId = workIdOverride || selectedWork?.id || cmp.work_id;
@@ -682,7 +699,13 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                   </button>
                   <div>
                     <p className="ssup-breadcrumb">
-                      {selectedWork?.name} / {selectedClient.name}
+                      {selectedWork && (
+                        <button type="button" onClick={() => openWork(selectedWork)} className="ssup-breadcrumb-link">
+                          {selectedWork.name}
+                        </button>
+                      )}
+                      <span>/</span>
+                      <span>{selectedClient.name}</span>
                     </p>
                     <h1 className="ssup-page-title">Client Campaigns</h1>
                   </div>
@@ -767,17 +790,29 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                   </button>
                   <div>
                     <p className="ssup-breadcrumb">
-                      {selectedWork?.name} / {selectedClient?.name} / {selectedCampaign.name}
+                      {selectedWork && (
+                        <>
+                          <button type="button" onClick={() => openWork(selectedWork)} className="ssup-breadcrumb-link">
+                            {selectedWork.name}
+                          </button>
+                          <span>/</span>
+                        </>
+                      )}
+                      {selectedClient && (
+                        <>
+                          <button type="button" onClick={() => openClient(selectedClient)} className="ssup-breadcrumb-link">
+                            {selectedClient.name}
+                          </button>
+                          <span>/</span>
+                        </>
+                      )}
+                      <span>{selectedCampaign.name}</span>
                     </p>
                     <h1 className="ssup-page-title">View File — Records &amp; Duplicates</h1>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="ssup-lock-pill">
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>{selectedCampaign.file_name} (Locked • Read-Only)</span>
-                  </div>
                   <button
                     type="button"
                     onClick={() => openCampaign(selectedCampaign)}
@@ -818,10 +853,41 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                   </div>
                 </div>
 
+                <div className="mt-3 mb-3">
+                  <div className="ssup-search-bar">
+                    <Search className="ssup-search-icon" />
+                    <input
+                      type="text"
+                      value={viewFileSearch}
+                      onChange={(e) => setViewFileSearch(e.target.value)}
+                      placeholder="Search by name, loan number, mobile, etc..."
+                      className="ssup-search-input"
+                    />
+                    {viewFileSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setViewFileSearch("")}
+                        className="ssup-search-clear"
+                        title="Clear search"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
                 {(() => {
-                  const filteredRecords = (viewFileData.records || []).filter((rec) =>
-                    viewFileFilter === "all" ? true : viewFileFilter === "duplicate" ? rec.is_duplicate : !rec.is_duplicate
-                  );
+                  const q = viewFileSearch.trim().toLowerCase();
+                  const filteredRecords = (viewFileData.records || []).filter((rec) => {
+                    const matchesTab =
+                      viewFileFilter === "all" ? true : viewFileFilter === "duplicate" ? rec.is_duplicate : !rec.is_duplicate;
+                    if (!matchesTab) return false;
+                    if (!q) return true;
+                    if (String(rec.row_index ?? "").toLowerCase().includes(q)) return true;
+                    return Object.values(rec.row_data || {}).some((val) =>
+                      String(val ?? "").toLowerCase().includes(q)
+                    );
+                  });
                   return filteredRecords.length === 0 ? (
                     <div className="ssup-empty-state">
                       <h3 className="ssup-empty-title">No Records</h3>
@@ -888,15 +954,26 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                   </button>
                   <div>
                     <p className="ssup-breadcrumb">
-                      {selectedWork?.name} / {selectedClient?.name} / {selectedCampaign.name}
+                      {selectedWork && (
+                        <>
+                          <button type="button" onClick={() => openWork(selectedWork)} className="ssup-breadcrumb-link">
+                            {selectedWork.name}
+                          </button>
+                          <span>/</span>
+                        </>
+                      )}
+                      {selectedClient && (
+                        <>
+                          <button type="button" onClick={() => openClient(selectedClient)} className="ssup-breadcrumb-link">
+                            {selectedClient.name}
+                          </button>
+                          <span>/</span>
+                        </>
+                      )}
+                      <span>{selectedCampaign.name}</span>
                     </p>
                     <h1 className="ssup-page-title">Assign Campaign Records &amp; Columns</h1>
                   </div>
-                </div>
-
-                <div className="ssup-lock-pill">
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>{selectedCampaign.file_name} (Locked • Read-Only)</span>
                 </div>
               </div>
 
@@ -995,6 +1072,29 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                     </div>
                   </div>
 
+                  <div className="mt-3 mb-3">
+                    <div className="ssup-search-bar">
+                      <Search className="ssup-search-icon" />
+                      <input
+                        type="text"
+                        value={assignSearch}
+                        onChange={(e) => setAssignSearch(e.target.value)}
+                        placeholder="Search by name, loan number, mobile, etc..."
+                        className="ssup-search-input"
+                      />
+                      {assignSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setAssignSearch("")}
+                          className="ssup-search-clear"
+                          title="Clear search"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="ssup-table-wrap">
                     <table className="text-left whitespace-nowrap">
                       <thead className="bg-muted text-foreground">
@@ -1009,6 +1109,7 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                             />
                           </th>
                           <th className="p-3 border-b border-border">#</th>
+                          <th className="p-3 border-b border-border">Duplicate</th>
                           <th className="p-3 border-b border-border">Status</th>
                           {(selectedCampaign.file_columns || []).map((col) => {
                             const colTicked = selectedColumns.includes(col);
@@ -1031,7 +1132,17 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                         </tr>
                       </thead>
                       <tbody>
-                        {campaignRecords.map((rec) => {
+                        {campaignRecords
+                          .filter((rec) => {
+                            const q = assignSearch.trim().toLowerCase();
+                            if (!q) return true;
+                            if (String(rec.row_index ?? "").toLowerCase().includes(q)) return true;
+                            if (String(rec.status ?? "").toLowerCase().includes(q)) return true;
+                            return Object.values(rec.row_data || {}).some((val) =>
+                              String(val ?? "").toLowerCase().includes(q)
+                            );
+                          })
+                          .map((rec) => {
                           const isChecked = selectedRecordIds.includes(rec.id);
                           return (
                             <tr key={rec.id} className={`border-b border-border/60 ${isChecked ? "bg-blue-500/10" : "hover:bg-muted/40"}`}>
@@ -1044,6 +1155,18 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                                 />
                               </td>
                               <td className="p-3 font-mono text-muted-foreground">{rec.row_index}</td>
+                              <td className="p-3">
+                                {rec.is_duplicate ? (
+                                  <span
+                                    className="ssup-pill-danger"
+                                    title={rec.previous_match?.campaign_name ? `Duplicate from ${rec.previous_match.campaign_name}` : "Duplicate record"}
+                                  >
+                                    DUPLICATE
+                                  </span>
+                                ) : (
+                                  <span className="ssup-pill-completed">NOT DUPLICATE</span>
+                                )}
+                              </td>
                               <td className="p-3">
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                   rec.status === "PROCEEDED"

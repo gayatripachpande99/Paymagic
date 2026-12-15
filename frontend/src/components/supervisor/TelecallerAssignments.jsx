@@ -6,7 +6,9 @@ import {
   FolderKanban,
   Building2,
   ArrowLeft,
-  PhoneCall
+  PhoneCall,
+  Search,
+  X
 } from "lucide-react";
 import TelecallerProceedModal from "./TelecallerProceedModal";
 import "./Supervisor.css";
@@ -21,6 +23,7 @@ export default function TelecallerAssignments({ theme = "dark", onRecordProceede
   const [selectedClientId, setSelectedClientId] = useState(null);
   const [selectedCampaignId, setSelectedCampaignId] = useState(null);
   const [proceedRecord, setProceedRecord] = useState(null);
+  const [recordSearch, setRecordSearch] = useState("");
 
   const loadAssignments = useCallback(async () => {
     try {
@@ -152,6 +155,29 @@ export default function TelecallerAssignments({ theme = "dark", onRecordProceede
             </div>
           </div>
 
+          <div className="mb-3">
+            <div className="ssup-search-bar">
+              <Search className="ssup-search-icon" />
+              <input
+                type="text"
+                value={recordSearch}
+                onChange={(e) => setRecordSearch(e.target.value)}
+                placeholder="Search by name, loan number, mobile, etc..."
+                className="ssup-search-input"
+              />
+              {recordSearch && (
+                <button
+                  type="button"
+                  onClick={() => setRecordSearch("")}
+                  className="ssup-search-clear"
+                  title="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="ssup-table-wrap">
             <table className="text-left whitespace-nowrap">
               <thead>
@@ -165,7 +191,18 @@ export default function TelecallerAssignments({ theme = "dark", onRecordProceede
                 </tr>
               </thead>
               <tbody>
-                {activeCampaign.records.map((rec) => (
+                {(activeCampaign.records || [])
+                  .filter((rec) => {
+                    const q = recordSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    if (String(rec.row_index ?? "").toLowerCase().includes(q)) return true;
+                    if (String(rec.status ?? "").toLowerCase().includes(q)) return true;
+                    if (String(rec.disposition ?? "").toLowerCase().includes(q)) return true;
+                    return Object.values(rec.row_data || {}).some((val) =>
+                      String(val ?? "").toLowerCase().includes(q)
+                    );
+                  })
+                  .map((rec) => (
                   <tr key={rec.id}>
                     <td className="font-mono text-muted-foreground">{rec.row_index}</td>
                     <td>

@@ -126,7 +126,7 @@ export default function TelecallerProceedModal({
 
   return (
     <div className="ssup-modal-overlay" onClick={onClose}>
-      <div className="ssup-modal max-w-3xl space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div className="ssup-modal ssup-modal-wide space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="ssup-modal-header">
           <div>
             <p className="ssup-breadcrumb">{campaignName} • Record #{record.row_index}</p>
@@ -140,11 +140,11 @@ export default function TelecallerProceedModal({
         {/* 1. Customer / Record Details */}
         <div className="ssup-card p-4 space-y-3">
           <h4 className="ssup-section-title">Customer Details</h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          <div className="ssup-proceed-details-grid">
             {columns.map((col) => (
-              <div key={col} className="p-2.5 rounded-lg bg-muted/40 border border-border">
-                <div className="text-[10px] font-bold uppercase text-muted-foreground">{col}</div>
-                <div className="text-xs font-semibold text-foreground mt-0.5 break-words">
+              <div key={col} className="ssup-proceed-detail-item">
+                <div className="ssup-proceed-detail-label">{col}</div>
+                <div className="ssup-proceed-detail-value">
                   {String(record.row_data?.[col] ?? "-")}
                 </div>
               </div>
@@ -174,7 +174,7 @@ export default function TelecallerProceedModal({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="ssup-call-controls">
             {callState === "IDLE" || callState === "ENDED" ? (
               <>
                 <input
@@ -182,7 +182,7 @@ export default function TelecallerProceedModal({
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="Customer phone number"
-                  className="!w-52"
+                  className="ssup-call-phone-input"
                 />
                 <button
                   type="button"
@@ -269,7 +269,7 @@ export default function TelecallerProceedModal({
 
           <div className="ssup-form-group">
             <label className="ssup-form-label">Call Poll *</label>
-            <div className="flex flex-wrap gap-2.5">
+            <div className="ssup-poll-grid">
               <button
                 type="button"
                 onClick={() => setPollType("POSITIVE")}
