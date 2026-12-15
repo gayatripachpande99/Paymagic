@@ -121,8 +121,8 @@ export const maskCustomerByRole = (customer, user, caseRecord = null) => {
   const state = customer.state || customer.customer_state || "";
   const pincode = customer.pincode || customer.customer_pincode || "";
 
-  // 1. SUPER_ADMIN & ADMIN: Full, unmasked access
-  if (["SUPER_ADMIN", "ADMIN"].includes(role)) {
+  // 1. SUPERVISOR & ADMIN: Full, unmasked access
+  if (["SUPERVISOR", "ADMIN"].includes(role)) {
     return {
       id: customer.id,
       customer_code: customer.customer_code,

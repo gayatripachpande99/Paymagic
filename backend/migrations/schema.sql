@@ -20,9 +20,8 @@ CREATE TABLE IF NOT EXISTS users (
 -- Seed core Supervisor and Admin accounts into users table (default password: Admin@123)
 INSERT INTO users (id, employee_id, email, password_hash, full_name, phone, role, department, designation, must_change_password, is_active)
 VALUES
-  ('usr_super_admin', 'PM-SADM-0001', 'superadmin@paymagic.in', '$2b$10$wX7X9gH2k6J4L1mP8qR5uO8zK3vN6bM1cF9dE2aS4tU7wY0xZ3yK6', 'Onkar Holkar', '+91 9900112233', 'SUPER_ADMIN', 'Executive Management', 'Chief Operating Officer', FALSE, TRUE),
-  ('usr_admin', 'PM-ADM-0001', 'admin@paymagic.in', '$2b$10$wX7X9gH2k6J4L1mP8qR5uO8zK3vN6bM1cF9dE2aS4tU7wY0xZ3yK6', 'Bhushan Gaikwad', '+91 9900112244', 'ADMIN', 'Operations Leadership', 'Head of Case Allocation', FALSE, TRUE),
-  ('usr_supervisor', 'PM-SUP-0001', 'supervisor@paymagic.in', '$2b$10$wX7X9gH2k6J4L1mP8qR5uO8zK3vN6bM1cF9dE2aS4tU7wY0xZ3yK6', 'Onkar Holkar', '+91 9900112233', 'SUPERVISOR', 'Recovery Operations', 'Supervisor & Team Lead', FALSE, TRUE)
+  ('usr_admin', 'PM-ADM-0001', 'admin@paymagic.in', '$2b$10$NDP1q2TeLBZT3ni2iYpaJOIQMko1scHxuFxdThF4GF12x/u2lXeMS', 'Bhushan Gaikwad', '+91 9900112244', 'ADMIN', 'Operations Leadership', 'Head of Case Allocation', FALSE, TRUE),
+  ('usr_supervisor', 'PM-SUP-0001', 'supervisor@paymagic.in', '$2b$10$NDP1q2TeLBZT3ni2iYpaJOIQMko1scHxuFxdThF4GF12x/u2lXeMS', 'Onkar Holkar', '+91 9900112233', 'SUPERVISOR', 'Recovery Operations', 'Supervisor & Team Lead', FALSE, TRUE)
 ON CONFLICT (id) DO NOTHING;
 
 -- 2. Works & Monthly Batches

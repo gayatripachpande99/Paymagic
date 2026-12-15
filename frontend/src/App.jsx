@@ -105,7 +105,7 @@ export default function App() {
     setAppMode("portal");
 
     let targetRoute = "/employee/dashboard";
-    if (user.role === "SUPERVISOR" || user.role === "SUPER_ADMIN") {
+    if (user.role === "SUPERVISOR" || user.role === "ADMIN") {
       targetRoute = "/supervisor/works";
     }
     window.history.pushState(null, "", targetRoute);
@@ -127,7 +127,7 @@ export default function App() {
 
   // If in portal mode and user is authenticated
   if (appMode === "portal" && loggedInUser) {
-    if (loggedInUser.role === "SUPERVISOR" || loggedInUser.role === "SUPER_ADMIN") {
+    if (loggedInUser.role === "SUPERVISOR" || loggedInUser.role === "ADMIN") {
       return (
         <SupervisorShell
           user={loggedInUser}

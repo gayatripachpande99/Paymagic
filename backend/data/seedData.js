@@ -4,16 +4,12 @@ export const createSeedData = async () => {
   // Seed account passwords come exclusively from environment variables.
   // If unset, the seeded accounts are created with no usable password
   // (login is impossible until SEED_*_PASSWORD is configured).
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || "Admin@123";
   const employeePassword = process.env.SEED_EMPLOYEE_PASSWORD;
-  const adminPasswordHash = adminPassword ? await bcrypt.hash(adminPassword, 10) : null;
+  const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
   const employeePasswordHash = employeePassword ? await bcrypt.hash(employeePassword, 10) : null;
-  if (!adminPasswordHash || !employeePasswordHash) {
-    console.warn("[Seed] SEED_ADMIN_PASSWORD / SEED_EMPLOYEE_PASSWORD not set — seeded accounts will have no login password.");
-  }
 
   const roles = [
-    { id: "SUPER_ADMIN", name: "Super Administrator", description: "Full system root authority" },
     { id: "ADMIN", name: "Operations Administrator", description: "Portfolio, case management & reports" },
     { id: "SUPERVISOR", name: "Team Supervisor", description: "Team monitoring, approvals & escalations" },
     { id: "CALLER", name: "Telecaller Executive", description: "Customer calling & telephone recovery" },
@@ -21,18 +17,6 @@ export const createSeedData = async () => {
   ];
 
   const users = [
-    {
-      id: "usr_super_admin",
-      employee_id: "PM-SADM-0001",
-      email: "superadmin@paymagic.in",
-      password_hash: adminPasswordHash,
-      full_name: "Onkar Holkar",
-      phone: "+91 9900112233",
-      role: "SUPER_ADMIN",
-      department: "Executive Management",
-      designation: "Chief Operating Officer",
-      is_active: true
-    },
     {
       id: "usr_admin",
       employee_id: "PM-ADM-0001",
@@ -96,25 +80,6 @@ export const createSeedData = async () => {
   ];
 
   const employees = [
-    {
-      id: "usr_super_admin",
-      employee_id: "PM-SADM-0001",
-      assigned_target: 5000000.00,
-      current_recovery: 4250000.00,
-      max_workload_capacity: 500,
-      active_cases_count: 0,
-      max_portfolio_amount: 50000000.00,
-      current_portfolio_amount: 0.00,
-      shift_status: "ON_SHIFT",
-      telephony_agent_id: "TEL-SADM-1",
-      location_zone: "National HQ",
-      city: "Mumbai",
-      state: "Maharashtra",
-      pincode: "400001",
-      specialization: "EXECUTIVE",
-      supervisor_id: null,
-      is_on_leave: false
-    },
     {
       id: "usr_admin",
       employee_id: "PM-ADM-0001",

@@ -306,10 +306,10 @@ export const adminLogin = async (req, res) => {
 
     const adminUser = memoryStore.users.find(
       (u) =>
-        (u.role === "ADMIN" || u.role === "SUPER_ADMIN") &&
+        (u.role === "ADMIN" || u.role === "SUPERVISOR") &&
         (u.full_name?.toLowerCase().includes((name || "").toLowerCase()) ||
           u.name?.toLowerCase().includes((name || "").toLowerCase()))
-    ) || memoryStore.users.find((u) => u.role === "ADMIN" || u.role === "SUPER_ADMIN");
+    ) || memoryStore.users.find((u) => u.role === "ADMIN" || u.role === "SUPERVISOR");
 
     if (!adminUser) {
       return res.status(404).json({ message: "Administrator profile not found." });

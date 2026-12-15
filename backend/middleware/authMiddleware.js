@@ -84,7 +84,7 @@ export const protect = authenticate;
 
 /**
  * Role-Based Access Control (RBAC) Guard
- * Allowed roles: SUPER_ADMIN, ADMIN, SUPERVISOR, CALLER, FIELD_AGENT
+ * Allowed roles: ADMIN, SUPERVISOR, CALLER, FIELD_AGENT
  */
 export const requireRoles = (...allowedRoles) => {
   return (req, res, next) => {
@@ -138,7 +138,7 @@ export const checkCallingHours = (req, res, next) => {
  */
 export const maskCustomerForRole = (customer, role) => {
   if (!customer) return null;
-  const isPrivileged = ["SUPER_ADMIN", "ADMIN"].includes(role);
+  const isPrivileged = ["SUPERVISOR", "ADMIN"].includes(role);
 
   return {
     ...customer,
