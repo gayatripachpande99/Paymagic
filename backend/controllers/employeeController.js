@@ -22,66 +22,66 @@ export const getEmployeeDashboard = async (req, res) => {
     const followups = memoryStore.followups || [];
     const employees = memoryStore.employees || [];
 
-    // V2 Campaign records assigned to this agent (from Neon DB or memory fallback)
-    let v2Assigned = 0;
-    let v2Untouched = 0;
-    let v2Proceeded = 0;
-    let v2CallsCount = 0;
-    let v2PositiveCalls = 0;
-    let v2PtpCount = 0;
+    // Campaign records assigned to this agent (from Neon DB or memory fallback)
+    let agentAssignedCount = 0;
+    let agentUntouchedCount = 0;
+    let agentProceededCount = 0;
+    let agentCallsCount = 0;
+    let agentPositiveCalls = 0;
+    let agentPtpCount = 0;
 
     if (db.isPgActive()) {
       const agRes = await db.query(
-        `SELECT id FROM v2_agents WHERE id = $1 OR LOWER(email) = $2 LIMIT 1`,
+        `SELECT id FROM agents WHERE id = $1 OR LOWER(email) = $2 LIMIT 1`,
         [userId, userEmail]
       );
       const agentId = agRes.rows[0]?.id || userId;
       const recRes = await db.query(
-        `SELECT status, disposition FROM v2_campaign_records WHERE assigned_agent_id = $1`,
+        `SELECT status, disposition FROM campaign_records WHERE assigned_agent_id = $1`,
         [agentId]
       );
-      v2Assigned = recRes.rows.length;
-      v2Untouched = recRes.rows.filter((r) => r.status !== "PROCEEDED").length;
-      v2Proceeded = recRes.rows.filter((r) => r.status === "PROCEEDED").length;
-      v2PtpCount = recRes.rows.filter((r) => String(r.disposition || "").toUpperCase() === "PTP").length;
+      agentAssignedCount = recRes.rows.length;
+      agentUntouchedCount = recRes.rows.filter((r) => r.status !== "PROCEEDED").length;
+      agentProceededCount = recRes.rows.filter((r) => r.status === "PROCEEDED").length;
+      agentPtpCount = recRes.rows.filter((r) => String(r.disposition || "").toUpperCase() === "PTP").length;
 
       try {
         const callRes = await db.query(
-          `SELECT poll_type FROM v2_call_logs WHERE agent_id = $1`,
+          `SELECT poll_type FROM call_logs WHERE agent_id = $1`,
           [userId]
         );
-        v2CallsCount = callRes.rows.length;
-        v2PositiveCalls = callRes.rows.filter((c) => c.poll_type === "POSITIVE").length;
+        agentCallsCount = callRes.rows.length;
+        agentPositiveCalls = callRes.rows.filter((c) => c.poll_type === "POSITIVE").length;
       } catch {
-        // Ignore if v2_call_logs migration not yet executed
+        // Ignore if call_logs migration not yet executed
       }
     } else {
-      const v2Agent = (memoryStore.v2_agents || []).find(
+      const agentRecord = (memoryStore.agents || []).find(
         (a) => a.id === userId || (a.email && a.email.toLowerCase() === userEmail)
       );
-      const agentId = v2Agent?.id || userId;
-      const v2Recs = (memoryStore.v2_campaign_records || []).filter((r) => r.assigned_agent_id === agentId);
-      v2Assigned = v2Recs.length;
-      v2Untouched = v2Recs.filter((r) => r.status !== "PROCEEDED").length;
-      v2Proceeded = v2Recs.filter((r) => r.status === "PROCEEDED").length;
-      v2PtpCount = v2Recs.filter((r) => String(r.disposition || "").toUpperCase() === "PTP").length;
+      const agentId = agentRecord?.id || userId;
+      const agentRecs = (memoryStore.campaign_records || []).filter((r) => r.assigned_agent_id === agentId);
+      agentAssignedCount = agentRecs.length;
+      agentUntouchedCount = agentRecs.filter((r) => r.status !== "PROCEEDED").length;
+      agentProceededCount = agentRecs.filter((r) => r.status === "PROCEEDED").length;
+      agentPtpCount = agentRecs.filter((r) => String(r.disposition || "").toUpperCase() === "PTP").length;
 
-      const v2Calls = (memoryStore.v2_call_logs || []).filter((c) => c.agent_id === userId || c.agent_id === agentId);
-      v2CallsCount = v2Calls.length;
-      v2PositiveCalls = v2Calls.filter((c) => c.poll_type === "POSITIVE").length;
+      const agentCalls = (memoryStore.call_logs || []).filter((c) => c.agent_id === userId || c.agent_id === agentId);
+      agentCallsCount = agentCalls.length;
+      agentPositiveCalls = agentCalls.filter((c) => c.poll_type === "POSITIVE").length;
     }
 
     // Legacy/V1 Assigned accounts for this agent
     const myCases = cases.filter(c => c.assigned_to_id === userId);
-    const totalAssigned = v2Assigned + myCases.length;
-    const ptpCases = v2PtpCount + myCases.filter(c => c.status === "Promise to Pay").length;
-    const paidCases = v2Proceeded + myCases.filter(c => c.status === "Fully Paid" || c.status === "Partially Paid").length;
-    const untouchedCases = v2Untouched + myCases.filter(c => (!c.call_attempts || c.call_attempts === 0) && c.status === "New").length;
+    const totalAssigned = agentAssignedCount + myCases.length;
+    const ptpCases = agentPtpCount + myCases.filter(c => c.status === "Promise to Pay").length;
+    const paidCases = agentProceededCount + myCases.filter(c => c.status === "Fully Paid" || c.status === "Partially Paid").length;
+    const untouchedCases = agentUntouchedCount + myCases.filter(c => (!c.call_attempts || c.call_attempts === 0) && c.status === "New").length;
 
     // Calls made by this agent today
     const myCalls = calls.filter(c => c.caller_id === userId);
-    const totalCallsToday = v2CallsCount + myCalls.length;
-    const answeredCalls = v2PositiveCalls + myCalls.filter(c => c.status === "answered").length;
+    const totalCallsToday = agentCallsCount + myCalls.length;
+    const answeredCalls = agentPositiveCalls + myCalls.filter(c => c.status === "answered").length;
 
     // Verified collections posted for this agent's accounts
     const myCaseIds = myCases.map(c => c.id);

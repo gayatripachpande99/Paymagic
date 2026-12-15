@@ -9,9 +9,9 @@ import {
   PhoneCall
 } from "lucide-react";
 import TelecallerProceedModal from "./TelecallerProceedModal";
-import "./SupervisorV2.css";
+import "./Supervisor.css";
 
-export default function TelecallerV2Assignments({ theme = "dark", onRecordProceeded }) {
+export default function TelecallerAssignments({ theme = "dark", onRecordProceeded }) {
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(false);
   const [proceedingId, setProceedingId] = useState(null);
@@ -25,7 +25,7 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
   const loadAssignments = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.get("/v2/telecaller/assignments");
+      const res = await api.get("/telecaller/assignments");
       setCampaigns(res?.data?.campaigns || []);
     } catch (err) {
       console.error("Failed to load telecaller assignments:", err);
@@ -41,7 +41,7 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
   const handleSaveCallFeedback = async (payload) => {
     try {
       setProceedingId(payload.recordId);
-      await api.post(`/v2/telecaller/records/${payload.recordId}/proceed`, payload);
+      await api.post(`/telecaller/records/${payload.recordId}/proceed`, payload);
       setProceedRecord(null);
       await loadAssignments();
       if (typeof onRecordProceeded === "function") onRecordProceeded();
@@ -122,29 +122,29 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
       {/* LEVEL 4: ASSIGNED RECORDS FOR SELECTED CAMPAIGN */}
       {activeCampaign ? (
         <div>
-          <div className="sv2-page-header">
-            <div className="sv2-header-left">
+          <div className="ssup-page-header">
+            <div className="ssup-header-left">
               <button
                 type="button"
                 onClick={() => setSelectedCampaignId(null)}
-                className="sv2-back-btn"
+                className="ssup-back-btn"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
               <div>
-                <p className="sv2-breadcrumb">
+                <p className="ssup-breadcrumb">
                   {selectedWork?.name} / {selectedClient?.name} / {activeCampaign.campaign_name}
                 </p>
-                <h2 className="sv2-page-title !text-lg">Assigned Records</h2>
+                <h2 className="ssup-page-title !text-lg">Assigned Records</h2>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className="sv2-pill-channel">{activeCampaign.records.length} Records</span>
+              <span className="ssup-pill-channel">{activeCampaign.records.length} Records</span>
               <button
                 type="button"
                 onClick={loadAssignments}
                 disabled={loading}
-                className="sv2-btn sv2-btn-outline"
+                className="ssup-btn ssup-btn-outline"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
                 <span>Refresh</span>
@@ -152,7 +152,7 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
             </div>
           </div>
 
-          <div className="sv2-table-wrap">
+          <div className="ssup-table-wrap">
             <table className="text-left whitespace-nowrap">
               <thead>
                 <tr>
@@ -172,7 +172,7 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
                       <button
                         type="button"
                         onClick={() => setProceedRecord(rec)}
-                        className={`sv2-btn ${rec.status === "PROCEEDED" ? "sv2-btn-outline" : "sv2-btn-success"}`}
+                        className={`ssup-btn ${rec.status === "PROCEEDED" ? "ssup-btn-outline" : "ssup-btn-success"}`}
                       >
                         <PhoneCall className="w-3.5 h-3.5" />
                         <span>{rec.status === "PROCEEDED" ? "View / Call" : "Proceed"}</span>
@@ -185,11 +185,11 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
                     ))}
                     <td>
                       {rec.status === "PROCEEDED" ? (
-                        <span className="sv2-pill-completed">
+                        <span className="ssup-pill-completed">
                           <CheckCircle2 className="w-3 h-3" /> {rec.disposition || rec.status}
                         </span>
                       ) : (
-                        <span className="sv2-pill-channel">{rec.status}</span>
+                        <span className="ssup-pill-channel">{rec.status}</span>
                       )}
                     </td>
                   </tr>
@@ -201,51 +201,51 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
       ) : selectedClientId ? (
         /* LEVEL 3: ASSIGNED CAMPAIGNS UNDER SELECTED CLIENT */
         <div>
-          <div className="sv2-page-header">
-            <div className="sv2-header-left">
+          <div className="ssup-page-header">
+            <div className="ssup-header-left">
               <button
                 type="button"
                 onClick={() => setSelectedClientId(null)}
-                className="sv2-back-btn"
+                className="ssup-back-btn"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
               <div>
-                <p className="sv2-breadcrumb">
+                <p className="ssup-breadcrumb">
                   {selectedWork?.name} / {selectedClient?.name}
                 </p>
-                <h2 className="sv2-page-title !text-lg">Assigned Campaigns</h2>
+                <h2 className="ssup-page-title !text-lg">Assigned Campaigns</h2>
               </div>
             </div>
             <button
               type="button"
               onClick={loadAssignments}
               disabled={loading}
-              className="sv2-btn sv2-btn-outline"
+              className="ssup-btn ssup-btn-outline"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>Refresh</span>
             </button>
           </div>
 
-          <div className="sv2-campaigns-grid">
+          <div className="ssup-campaigns-grid">
             {clientCampaigns.map((cmp) => {
               const proceededCount = (cmp.records || []).filter((r) => r.status === "PROCEEDED").length;
               return (
                 <div
                   key={cmp.assignment_id}
                   onClick={() => setSelectedCampaignId(cmp.campaign_id)}
-                  className="sv2-card sv2-card-interactive sv2-campaign-card"
+                  className="ssup-card ssup-card-interactive ssup-campaign-card"
                 >
-                  <div className="sv2-campaign-card-top">
+                  <div className="ssup-campaign-card-top">
                     <div>
-                      <h3 className="sv2-campaign-title">{cmp.campaign_name}</h3>
-                      <span className="sv2-campaign-type-pill">{cmp.campaign_type}</span>
+                      <h3 className="ssup-campaign-title">{cmp.campaign_name}</h3>
+                      <span className="ssup-campaign-type-pill">{cmp.campaign_type}</span>
                     </div>
-                    <span className="sv2-pill-channel">{cmp.records.length} Records</span>
+                    <span className="ssup-pill-channel">{cmp.records.length} Records</span>
                   </div>
 
-                  <div className="sv2-campaign-meta">
+                  <div className="ssup-campaign-meta">
                     <p className="m-0">
                       <strong>Columns Visible:</strong> {(cmp.selected_columns || []).length}
                     </p>
@@ -260,7 +260,7 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
                       e.stopPropagation();
                       setSelectedCampaignId(cmp.campaign_id);
                     }}
-                    className="sv2-btn sv2-btn-success w-full"
+                    className="ssup-btn ssup-btn-success w-full"
                   >
                     Open Assigned Records
                   </button>
@@ -272,46 +272,46 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
       ) : selectedWorkId ? (
         /* LEVEL 2: CLIENTS UNDER SELECTED WORK */
         <div>
-          <div className="sv2-page-header">
-            <div className="sv2-header-left">
+          <div className="ssup-page-header">
+            <div className="ssup-header-left">
               <button
                 type="button"
                 onClick={() => setSelectedWorkId(null)}
-                className="sv2-back-btn"
+                className="ssup-back-btn"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
               <div>
-                <p className="sv2-breadcrumb">Work</p>
-                <h2 className="sv2-page-title !text-lg">{selectedWork?.name} — Clients</h2>
+                <p className="ssup-breadcrumb">Work</p>
+                <h2 className="ssup-page-title !text-lg">{selectedWork?.name} — Clients</h2>
               </div>
             </div>
             <button
               type="button"
               onClick={loadAssignments}
               disabled={loading}
-              className="sv2-btn sv2-btn-outline"
+              className="ssup-btn ssup-btn-outline"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>Refresh</span>
             </button>
           </div>
 
-          <div className="sv2-clients-grid">
+          <div className="ssup-clients-grid">
             {clientsList.map((cli) => (
               <div
                 key={cli.id}
                 onClick={() => setSelectedClientId(cli.id)}
-                className="sv2-card sv2-card-interactive sv2-client-card"
+                className="ssup-card ssup-card-interactive ssup-client-card"
               >
-                <div className="sv2-client-card-top">
+                <div className="ssup-client-card-top">
                   <div>
                     <h3 className="text-base font-bold text-foreground m-0">{cli.name}</h3>
                     <p className="text-xs text-muted-foreground mt-1 mb-0">
                       {cli.campaignCount} Assigned Campaigns • {cli.totalRecords} Records
                     </p>
                   </div>
-                  <div className="sv2-work-icon">
+                  <div className="ssup-work-icon">
                     <Building2 className="w-5 h-5" />
                   </div>
                 </div>
@@ -321,7 +321,7 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
                     e.stopPropagation();
                     setSelectedClientId(cli.id);
                   }}
-                  className="sv2-btn sv2-btn-primary w-full"
+                  className="ssup-btn ssup-btn-primary w-full"
                 >
                   Client
                 </button>
@@ -332,16 +332,16 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
       ) : (
         /* LEVEL 1 (FIRST PAGE): WORKS ASSIGNED BY SUPERVISOR */
         <div>
-          <div className="sv2-page-header">
+          <div className="ssup-page-header">
             <div>
-              <h2 className="sv2-page-title !text-lg">Assigned Works</h2>
-              <p className="sv2-page-subtitle">Select a work to view its clients, assigned campaigns, and records.</p>
+              <h2 className="ssup-page-title !text-lg">Assigned Works</h2>
+              <p className="ssup-page-subtitle">Select a work to view its clients, assigned campaigns, and records.</p>
             </div>
             <button
               type="button"
               onClick={loadAssignments}
               disabled={loading}
-              className="sv2-btn sv2-btn-outline"
+              className="ssup-btn ssup-btn-outline"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>Refresh</span>
@@ -349,22 +349,22 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
           </div>
 
           {worksList.length === 0 ? (
-            <div className="sv2-empty-state !py-10">
-              <div className="sv2-empty-icon">
+            <div className="ssup-empty-state !py-10">
+              <div className="ssup-empty-icon">
                 <FolderKanban className="w-6 h-6" />
               </div>
-              <h3 className="sv2-empty-title !text-sm">No works or records assigned to your account yet.</h3>
+              <h3 className="ssup-empty-title !text-sm">No works or records assigned to your account yet.</h3>
             </div>
           ) : (
-            <div className="sv2-works-grid">
+            <div className="ssup-works-grid">
               {worksList.map((w) => (
                 <div
                   key={w.id}
                   onClick={() => setSelectedWorkId(w.id)}
-                  className="sv2-card sv2-card-interactive sv2-work-card"
+                  className="ssup-card ssup-card-interactive ssup-work-card"
                 >
-                  <div className="sv2-work-card-top">
-                    <div className="sv2-work-icon">
+                  <div className="ssup-work-card-top">
+                    <div className="ssup-work-icon">
                       <FolderKanban className="w-5 h-5" />
                     </div>
                     <span
@@ -377,7 +377,7 @@ export default function TelecallerV2Assignments({ theme = "dark", onRecordProcee
                   <div>
                     <h3 className="text-base font-bold text-foreground m-0">{w.name}</h3>
                   </div>
-                  <div className="sv2-work-meta">
+                  <div className="ssup-work-meta">
                     <span>{w.clientCount} Clients</span>
                     <span>{w.campaignCount} Campaigns</span>
                     <span>{w.proceededRecords}/{w.totalRecords} Done</span>

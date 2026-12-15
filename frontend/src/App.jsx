@@ -3,7 +3,7 @@ import Navbar from "./components/Navbar";
 import HomePage from "./components/HomePage";
 import Footer from "./components/Footer";
 import LoginModal from "./components/LoginModal";
-import SupervisorV2Shell from "./components/supervisor_v2/SupervisorV2Shell";
+import SupervisorShell from "./components/supervisor/SupervisorShell";
 import EmployeePortalShell from "./components/EmployeePortalShell";
 import "./App.css";
 
@@ -129,7 +129,7 @@ export default function App() {
   if (appMode === "portal" && loggedInUser) {
     if (loggedInUser.role === "SUPERVISOR" || loggedInUser.role === "SUPER_ADMIN") {
       return (
-        <SupervisorV2Shell
+        <SupervisorShell
           user={loggedInUser}
           onLogout={handleLogout}
           onBackToHome={handleBackToHome}

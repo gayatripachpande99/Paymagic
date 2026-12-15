@@ -17,49 +17,70 @@ export const login = async (req, res) => {
 
     const cleanId = identifier.toLowerCase();
 
-    // Locate user by email, employee_id, or name
-    let user = memoryStore.users.find(
-      (u) =>
-        (u.email && u.email.toLowerCase() === cleanId) ||
-        (u.employee_id && u.employee_id.toLowerCase() === cleanId) ||
-        (u.employeeId && u.employeeId.toLowerCase() === cleanId) ||
-        (u.name && u.name.toLowerCase() === cleanId) ||
-        (u.full_name && u.full_name.toLowerCase() === cleanId)
-    );
+    // Locate user by email, employee_id, or name (check PostgreSQL users table first when active, then memoryStore)
+    let user = null;
+    if (db.isPgActive()) {
+      try {
+        const usrRes = await db.query(
+          `SELECT * FROM users
+           WHERE LOWER(email) = $1
+              OR LOWER(employee_id) = $1
+              OR LOWER(full_name) = $1
+           LIMIT 1`,
+          [cleanId]
+        );
+        if (usrRes.rows[0]) {
+          user = usrRes.rows[0];
+        }
+      } catch {
+        // Fallback to memoryStore if users table not yet migrated
+      }
+    }
 
-    // Also support V2 Agents created via Supervisor Panel (Telecaller / Field Agent)
     if (!user) {
-      let v2Agent = (memoryStore.v2_agents || []).find(
+      user = memoryStore.users.find(
+        (u) =>
+          (u.email && u.email.toLowerCase() === cleanId) ||
+          (u.employee_id && u.employee_id.toLowerCase() === cleanId) ||
+          (u.employeeId && u.employeeId.toLowerCase() === cleanId) ||
+          (u.name && u.name.toLowerCase() === cleanId) ||
+          (u.full_name && u.full_name.toLowerCase() === cleanId)
+      );
+    }
+
+    // Also support Agents created via Supervisor Panel (Telecaller / Field Agent)
+    if (!user) {
+      let agentRecord = (memoryStore.agents || []).find(
         (a) =>
           (a.email && a.email.toLowerCase() === cleanId) ||
           (a.agent_code && a.agent_code.toLowerCase() === cleanId) ||
           (a.id && a.id.toLowerCase() === cleanId) ||
           (a.mobile && a.mobile === identifier)
       );
-      if (!v2Agent && db.isPgActive()) {
+      if (!agentRecord && db.isPgActive()) {
         const agRes = await db.query(
-          `SELECT * FROM v2_agents
+          `SELECT * FROM agents
            WHERE LOWER(email) = $1 OR LOWER(agent_code) = $1 OR LOWER(id) = $1 OR mobile = $2
            LIMIT 1`,
           [cleanId, identifier]
         );
-        v2Agent = agRes.rows[0] || null;
+        agentRecord = agRes.rows[0] || null;
       }
-      if (v2Agent) {
-        const agentRole = v2Agent.role || (v2Agent.channel === "FIELD" ? "FIELD_AGENT" : "CALLER");
+      if (agentRecord) {
+        const agentRole = agentRecord.role || (agentRecord.channel === "FIELD" ? "FIELD_AGENT" : "CALLER");
         user = {
-          id: v2Agent.id,
-          agent_code: v2Agent.agent_code || v2Agent.id,
-          employee_id: v2Agent.agent_code || v2Agent.agency_employee_id || v2Agent.id,
-          email: v2Agent.email,
-          full_name: v2Agent.name,
+          id: agentRecord.id,
+          agent_code: agentRecord.agent_code || agentRecord.id,
+          employee_id: agentRecord.agent_code || agentRecord.agency_employee_id || agentRecord.id,
+          email: agentRecord.email,
+          full_name: agentRecord.name,
           role: agentRole,
           department: "Operations",
           designation: agentRole === "FIELD_AGENT" ? "Field Agent" : "Telecaller",
-          phone: v2Agent.mobile,
-          password_hash: v2Agent.password_hash || null,
-          must_change_password: Boolean(v2Agent.must_change_password),
-          is_v2_agent: true,
+          phone: agentRecord.mobile,
+          password_hash: agentRecord.password_hash || null,
+          must_change_password: Boolean(agentRecord.must_change_password),
+          is_agent: true,
           is_active: true
         };
       }
@@ -73,10 +94,10 @@ export const login = async (req, res) => {
     }
 
     // Verify password hash only — no plaintext or hardcoded credential fallbacks.
-    // Exception: V2 agents may sign in once with their Agent ID as temporary
+    // Exception: Agents may sign in once with their Agent ID as temporary
     // password (must_change_password forces reset on first login).
     let isMatch = user.password_hash ? await bcrypt.compare(password, user.password_hash) : false;
-    if (!isMatch && user.is_v2_agent && !user.password_hash && password === user.agent_code) {
+    if (!isMatch && user.is_agent && !user.password_hash && password === user.agent_code) {
       isMatch = true;
     }
 

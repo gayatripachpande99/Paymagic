@@ -15,13 +15,13 @@ import {
   getCampaignViewFile,
   getCampaignDetails,
   assignCampaignRecords,
-  getV2Agents,
-  createV2Agent,
-  completeV2Agent,
+  getAgents,
+  createAgent,
+  completeAgent,
   getTelecallerAssignments,
   proceedTelecallerRecord,
   changeAgentPassword
-} from "../controllers/v2SupervisorController.js";
+} from "../controllers/supervisorController.js";
 import { authenticate, requireRoles } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
@@ -30,7 +30,7 @@ const upload = multer({
   limits: { fileSize: 15 * 1024 * 1024 }
 });
 
-// Supervisor V2 Routes (completely decoupled from V1)
+// Supervisor Routes
 router.get("/supervisor/works", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getWorks);
 router.post("/supervisor/works", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), createWork);
 
@@ -55,11 +55,11 @@ router.get("/supervisor/campaigns/:campaignId/view-file", authenticate, requireR
 router.get("/supervisor/campaigns/:campaignId", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getCampaignDetails);
 router.post("/supervisor/campaigns/:campaignId/assign", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), assignCampaignRecords);
 
-router.get("/supervisor/agents", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getV2Agents);
-router.post("/supervisor/agents", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), createV2Agent);
-router.patch("/supervisor/agents/:agentId/complete", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), completeV2Agent);
+router.get("/supervisor/agents", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), getAgents);
+router.post("/supervisor/agents", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), createAgent);
+router.patch("/supervisor/agents/:agentId/complete", authenticate, requireRoles("SUPERVISOR", "ADMIN", "SUPER_ADMIN"), completeAgent);
 
-// Telecaller V2 Routes
+// Telecaller Routes
 router.get("/telecaller/assignments", authenticate, getTelecallerAssignments);
 router.post("/telecaller/records/:recordId/proceed", authenticate, proceedTelecallerRecord);
 router.post("/telecaller/change-password", authenticate, changeAgentPassword);

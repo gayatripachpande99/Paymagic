@@ -4,7 +4,6 @@ import { v4 as uuidv4 } from "uuid";
 import { createSeedData } from "../data/seedData.js";
 import { indexService } from "../services/indexService.js";
 import { cacheService } from "../services/cacheService.js";
-import { runMigrations } from "../scripts/runMigrations.js";
 
 const { Pool } = pg;
 
@@ -74,13 +73,13 @@ export const memoryStore = {
   payment_receipts: [],
   reconciliation_batches: [],
   reconciliation_records: [],
-  v2_works: [],
-  v2_work_clients: [],
-  v2_campaigns: [],
-  v2_campaign_records: [],
-  v2_agents: [],
-  v2_agent_assignments: [],
-  v2_call_logs: []
+  works: [],
+  work_clients: [],
+  campaign_records: [],
+  agents: [],
+  agent_assignments: [],
+  supervisor_settings: {},
+  call_logs: []
 };
 
 export const initializeDatabase = async () => {
@@ -119,8 +118,7 @@ export const initializeDatabase = async () => {
       await client.query("SELECT 1");
       client.release();
       isPgActive = true;
-      console.log("Connected to PostgreSQL Database engine in PRODUCTION. Running migrations...");
-      await runMigrations(pool);
+      console.log("Connected to PostgreSQL Database engine in PRODUCTION.");
     } catch (err) {
       console.error("FATAL: Production PostgreSQL connection failed:", err.message);
       isPgActive = false;
@@ -135,8 +133,7 @@ export const initializeDatabase = async () => {
         await client.query("SELECT 1");
         client.release();
         isPgActive = true;
-        console.log("Connected to PostgreSQL Database engine (paymagic). Running automated schema migrations...");
-        await runMigrations(pool);
+        console.log("Connected to PostgreSQL Database engine (paymagic).");
         break;
       } catch (err) {
         if (attempt === 1) {

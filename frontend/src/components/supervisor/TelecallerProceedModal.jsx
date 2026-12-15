@@ -12,7 +12,7 @@ import {
   CheckCircle2,
   MessageSquare
 } from "lucide-react";
-import "./SupervisorV2.css";
+import "./Supervisor.css";
 
 const FEEDBACK_TYPES = [
   "Call Back",
@@ -125,21 +125,21 @@ export default function TelecallerProceedModal({
   const callLogs = record?.call_logs || [];
 
   return (
-    <div className="sv2-modal-overlay" onClick={onClose}>
-      <div className="sv2-modal max-w-3xl space-y-4" onClick={(e) => e.stopPropagation()}>
-        <div className="sv2-modal-header">
+    <div className="ssup-modal-overlay" onClick={onClose}>
+      <div className="ssup-modal max-w-3xl space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="ssup-modal-header">
           <div>
-            <p className="sv2-breadcrumb">{campaignName} • Record #{record.row_index}</p>
-            <h3 className="sv2-modal-title">Customer Details &amp; Call Feedback</h3>
+            <p className="ssup-breadcrumb">{campaignName} • Record #{record.row_index}</p>
+            <h3 className="ssup-modal-title">Customer Details &amp; Call Feedback</h3>
           </div>
-          <button type="button" onClick={onClose} className="sv2-modal-close">
+          <button type="button" onClick={onClose} className="ssup-modal-close">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* 1. Customer / Record Details */}
-        <div className="sv2-card p-4 space-y-3">
-          <h4 className="sv2-section-title">Customer Details</h4>
+        <div className="ssup-card p-4 space-y-3">
+          <h4 className="ssup-section-title">Customer Details</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {columns.map((col) => (
               <div key={col} className="p-2.5 rounded-lg bg-muted/40 border border-border">
@@ -153,12 +153,12 @@ export default function TelecallerProceedModal({
         </div>
 
         {/* 2. Live Call Console (Call, Timing, Recording in Process, Hold, Cut) */}
-        <div className="sv2-card p-4 space-y-3">
+        <div className="ssup-card p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 flex-wrap">
-              <h4 className="sv2-section-title">Call Console</h4>
+              <h4 className="ssup-section-title">Call Console</h4>
               {customerPhone && (
-                <span className="sv2-pill-channel font-mono">{customerPhone}</span>
+                <span className="ssup-pill-channel font-mono">{customerPhone}</span>
               )}
               {(callState === "ACTIVE" || callState === "HOLD") && (
                 <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-500/15 text-red-400 border border-red-500/35 inline-flex items-center gap-1.5">
@@ -187,7 +187,7 @@ export default function TelecallerProceedModal({
                 <button
                   type="button"
                   onClick={handleStartCall}
-                  className="sv2-btn sv2-btn-success"
+                  className="ssup-btn ssup-btn-success"
                 >
                   <PhoneCall className="w-4 h-4" />
                   <span>{callState === "ENDED" ? "Call Again" : "Call Customer"}</span>
@@ -198,7 +198,7 @@ export default function TelecallerProceedModal({
                 <button
                   type="button"
                   onClick={handleToggleHold}
-                  className="sv2-btn sv2-btn-outline"
+                  className="ssup-btn ssup-btn-outline"
                 >
                   {callState === "HOLD" ? (
                     <>
@@ -215,7 +215,7 @@ export default function TelecallerProceedModal({
                 <button
                   type="button"
                   onClick={handleCutCall}
-                  className="sv2-btn sv2-btn-danger-outline"
+                  className="ssup-btn ssup-btn-danger-outline"
                 >
                   <PhoneOff className="w-4 h-4" />
                   <span>Cut Call</span>
@@ -227,8 +227,8 @@ export default function TelecallerProceedModal({
 
         {/* 3. Previous Call Feedback History (if a call happened) */}
         {callLogs.length > 0 && (
-          <div className="sv2-card p-4 space-y-2.5">
-            <h4 className="sv2-section-title flex items-center gap-1.5">
+          <div className="ssup-card p-4 space-y-2.5">
+            <h4 className="ssup-section-title flex items-center gap-1.5">
               <MessageSquare className="w-4 h-4 text-blue-400" />
               <span>Previous Call Feedback ({callLogs.length})</span>
             </h4>
@@ -242,7 +242,7 @@ export default function TelecallerProceedModal({
                     <span className="font-bold text-foreground">{log.feedback_type}</span>
                     <span
                       className={
-                        log.poll_type === "POSITIVE" ? "sv2-pill-completed" : "sv2-pill-incomplete"
+                        log.poll_type === "POSITIVE" ? "ssup-pill-completed" : "ssup-pill-incomplete"
                       }
                     >
                       {log.poll_type === "POSITIVE" ? "Positive Poll" : "Negative Poll"}
@@ -262,19 +262,19 @@ export default function TelecallerProceedModal({
         )}
 
         {/* 4. Feedback Form (Poll + 11 Feedback Types + Remarks) */}
-        <form onSubmit={handleSubmit} className="sv2-card p-4 sv2-form">
-          <h4 className="sv2-section-title">Call Feedback Form</h4>
+        <form onSubmit={handleSubmit} className="ssup-card p-4 ssup-form">
+          <h4 className="ssup-section-title">Call Feedback Form</h4>
 
-          {error && <div className="sv2-error-box">{error}</div>}
+          {error && <div className="ssup-error-box">{error}</div>}
 
-          <div className="sv2-form-group">
-            <label className="sv2-form-label">Call Poll *</label>
+          <div className="ssup-form-group">
+            <label className="ssup-form-label">Call Poll *</label>
             <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => setPollType("POSITIVE")}
-                className={`sv2-btn ${
-                  pollType === "POSITIVE" ? "sv2-btn-success" : "sv2-btn-outline"
+                className={`ssup-btn ${
+                  pollType === "POSITIVE" ? "ssup-btn-success" : "ssup-btn-outline"
                 }`}
               >
                 <ThumbsUp className="w-3.5 h-3.5" />
@@ -283,8 +283,8 @@ export default function TelecallerProceedModal({
               <button
                 type="button"
                 onClick={() => setPollType("NEGATIVE")}
-                className={`sv2-btn ${
-                  pollType === "NEGATIVE" ? "sv2-btn-danger-outline !bg-red-500/20" : "sv2-btn-outline"
+                className={`ssup-btn ${
+                  pollType === "NEGATIVE" ? "ssup-btn-danger-outline !bg-red-500/20" : "ssup-btn-outline"
                 }`}
               >
                 <ThumbsDown className="w-3.5 h-3.5" />
@@ -293,8 +293,8 @@ export default function TelecallerProceedModal({
             </div>
           </div>
 
-          <div className="sv2-form-group">
-            <label className="sv2-form-label">Feedback Type (Total Calls) *</label>
+          <div className="ssup-form-group">
+            <label className="ssup-form-label">Feedback Type (Total Calls) *</label>
             <select
               required
               value={feedbackType}
@@ -309,8 +309,8 @@ export default function TelecallerProceedModal({
             </select>
           </div>
 
-          <div className="sv2-form-group">
-            <label className="sv2-form-label">Remarks</label>
+          <div className="ssup-form-group">
+            <label className="ssup-form-label">Remarks</label>
             <textarea
               rows={2}
               value={remarks}
@@ -319,11 +319,11 @@ export default function TelecallerProceedModal({
             />
           </div>
 
-          <div className="sv2-modal-footer">
-            <button type="button" onClick={onClose} className="sv2-btn sv2-btn-outline">
+          <div className="ssup-modal-footer">
+            <button type="button" onClick={onClose} className="ssup-btn ssup-btn-outline">
               Cancel
             </button>
-            <button type="submit" disabled={saving} className="sv2-btn sv2-btn-primary">
+            <button type="submit" disabled={saving} className="ssup-btn ssup-btn-primary">
               <CheckCircle2 className="w-4 h-4" />
               <span>{saving ? "Saving..." : "Save Feedback & Proceed"}</span>
             </button>

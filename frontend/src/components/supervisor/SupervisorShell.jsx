@@ -3,7 +3,7 @@ import api from "../../services/api";
 import ThemeToggle from "../ThemeToggle";
 import AgentPresenceDialerWidget from "../common/AgentPresenceDialerWidget";
 import { verifyHeadsetHardware } from "../../services/headsetDetector";
-import "./SupervisorV2.css";
+import "./Supervisor.css";
 import {
   UserPlus,
   Users,
@@ -27,11 +27,11 @@ import {
   CreateAgentModal,
   CompleteAgentModal,
   SimpleNameModal,
-  CreateCampaignV2Modal,
+  CreateCampaignModal,
   DuplicateRecordModal
-} from "./V2Modals";
+} from "./SupervisorModals";
 
-export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme = "dark", toggleTheme }) {
+export default function SupervisorShell({ user, onLogout, onBackToHome, theme = "dark", toggleTheme }) {
   const [view, setView] = useState("works"); // "works" | "work_clients" | "client_campaigns" | "campaign_assign" | "agent_list"
   const [works, setWorks] = useState([]);
   const [historyWorks, setHistoryWorks] = useState([]);
@@ -102,7 +102,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
   const loadWorks = useCallback(async () => {
     try {
-      const res = await api.get("/v2/supervisor/works");
+      const res = await api.get("/supervisor/works");
       setWorks(res?.data?.works || []);
       setHistoryWorks(res?.data?.historyWorks || []);
     } catch (err) {
@@ -112,7 +112,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
   const loadAgents = useCallback(async () => {
     try {
-      const res = await api.get("/v2/supervisor/agents");
+      const res = await api.get("/supervisor/agents");
       setAgents(res?.data || []);
     } catch (err) {
       console.error("Failed to load agents:", err);
@@ -143,7 +143,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     const workId = typeof workOrId === "string" ? workOrId : workOrId.id;
     try {
       setLoading(true);
-      const res = await api.get(`/v2/supervisor/works/${workId}/clients`);
+      const res = await api.get(`/supervisor/works/${workId}/clients`);
       const w = res?.data?.work || (typeof workOrId === "object" ? workOrId : { id: workId, name: "Work" });
       setSelectedWork(w);
       setClients(res?.data?.clients || []);
@@ -160,7 +160,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     const clientId = typeof clientOrId === "string" ? clientOrId : clientOrId.id;
     try {
       setLoading(true);
-      const res = await api.get(`/v2/supervisor/clients/${clientId}/campaigns`);
+      const res = await api.get(`/supervisor/clients/${clientId}/campaigns`);
       const cli = res?.data?.client || (typeof clientOrId === "object" ? clientOrId : { id: clientId, name: "Client" });
       const w = res?.data?.work || selectedWork;
       if (w) setSelectedWork(w);
@@ -181,7 +181,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     try {
       setLoading(true);
       const [cmpRes] = await Promise.all([
-        api.get(`/v2/supervisor/campaigns/${campaignId}`),
+        api.get(`/supervisor/campaigns/${campaignId}`),
         loadAgents()
       ]);
       const cmp = cmpRes?.data?.campaign || (typeof campaignOrId === "object" ? campaignOrId : { id: campaignId, name: "Campaign" });
@@ -207,7 +207,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
     const campaignId = typeof campaignOrId === "string" ? campaignOrId : campaignOrId.id;
     try {
       setLoading(true);
-      const res = await api.get(`/v2/supervisor/campaigns/${campaignId}/view-file`);
+      const res = await api.get(`/supervisor/campaigns/${campaignId}/view-file`);
       const payload = res?.data;
       const cmp = payload?.campaign || (typeof campaignOrId === "object" ? campaignOrId : { id: campaignId, name: "Campaign" });
       setSelectedCampaign(cmp);
@@ -311,7 +311,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
     try {
       setLoading(true);
-      const res = await api.post(`/v2/supervisor/campaigns/${selectedCampaign.id}/assign`, {
+      const res = await api.post(`/supervisor/campaigns/${selectedCampaign.id}/assign`, {
         agentId: selectedAgentId,
         selectedColumns,
         recordIds: selectedRecordIds,
@@ -330,7 +330,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const handleCreateWork = async (payload) => {
     try {
       setLoading(true);
-      await api.post("/v2/supervisor/works", payload);
+      await api.post("/supervisor/works", payload);
       setShowAddWork(false);
       notify("New work added.");
       await loadWorks();
@@ -344,7 +344,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const handleCreateClient = async (payload) => {
     try {
       setLoading(true);
-      await api.post(`/v2/supervisor/works/${selectedWork.id}/clients`, payload);
+      await api.post(`/supervisor/works/${selectedWork.id}/clients`, payload);
       setShowAddClient(false);
       notify("Client added to work.");
       await openWork(selectedWork);
@@ -358,7 +358,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
   const handleAddCallerId = async (clientId, number) => {
     try {
-      const res = await api.patch(`/v2/supervisor/clients/${clientId}/caller-ids`, { addNumber: number });
+      const res = await api.patch(`/supervisor/clients/${clientId}/caller-ids`, { addNumber: number });
       setSelectedClient((prev) => ({
         ...prev,
         caller_ids: res?.data?.callerIds || [...(prev?.caller_ids || []), number]
@@ -371,7 +371,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const handleCreateCampaign = async (formData) => {
     try {
       setLoading(true);
-      const res = await api.postForm(`/v2/supervisor/clients/${selectedClient.id}/campaigns`, formData);
+      const res = await api.postForm(`/supervisor/clients/${selectedClient.id}/campaigns`, formData);
       setShowCreateCampaign(false);
       notify(res?.message || "Campaign created & file locked.");
       await openClient(selectedClient);
@@ -389,7 +389,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const handleUpdateCampaign = async (payload) => {
     try {
       setLoading(true);
-      const res = await api.patch(`/v2/supervisor/campaigns/${payload.id}`, payload);
+      const res = await api.patch(`/supervisor/campaigns/${payload.id}`, payload);
       setEditingCampaign(null);
       notify(res?.message || "Campaign settings updated.");
       await openClient(selectedClient);
@@ -403,7 +403,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const handleCreateAgent = async (payload) => {
     try {
       setLoading(true);
-      const res = await api.post("/v2/supervisor/agents", payload);
+      const res = await api.post("/supervisor/agents", payload);
       setShowCreateAgent(false);
       const tempId = res?.data?.tempPassword || res?.data?.agent_code;
       setCreatedAgentCreds({
@@ -424,7 +424,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   const handleCompleteAgent = async (agentId, payload) => {
     try {
       setLoading(true);
-      await api.patch(`/v2/supervisor/agents/${agentId}/complete`, payload);
+      await api.patch(`/supervisor/agents/${agentId}/complete`, payload);
       setCompletingAgent(null);
       notify("Agent profile completed.");
       await loadAgents();
@@ -436,22 +436,22 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
   };
 
   return (
-    <div className={`sv2-root theme-${theme}`} data-theme={theme}>
+    <div className={`ssup-root theme-${theme}`} data-theme={theme}>
       {/* ── TOP NAVBAR ── */}
-      <header className="sv2-navbar">
-        <div className="sv2-brand" onClick={() => goToWorks(false)}>
+      <header className="ssup-navbar">
+        <div className="ssup-brand" onClick={() => goToWorks(false)}>
           <img src="/Logo_Name_PayMagic.png" alt="PayMagic" className="h-7 object-contain" />
-          <span className="sv2-brand-badge">
+          <span className="ssup-brand-badge">
             Supervisor Panel
           </span>
         </div>
 
         {/* Right Side: Create Agent & Agent List buttons */}
-        <div className="sv2-nav-actions">
+        <div className="ssup-nav-actions">
           <button
             type="button"
             onClick={() => setShowCreateAgent(true)}
-            className="sv2-btn sv2-btn-primary"
+            className="ssup-btn ssup-btn-primary"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Create Agent</span>
@@ -460,8 +460,8 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           <button
             type="button"
             onClick={() => goToAgentList(false)}
-            className={`sv2-btn ${
-              view === "agent_list" ? "sv2-btn-success" : "sv2-btn-outline"
+            className={`ssup-btn ${
+              view === "agent_list" ? "ssup-btn-success" : "ssup-btn-outline"
             }`}
           >
             <Users className="w-3.5 h-3.5" />
@@ -471,17 +471,17 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           <button
             type="button"
             onClick={() => togglePresenceOnline(!presenceOnline)}
-            className={`sv2-presence-btn ${presenceOnline ? "sv2-presence-online" : "sv2-presence-offline"}`}
+            className={`ssup-presence-btn ${presenceOnline ? "ssup-presence-online" : "ssup-presence-offline"}`}
             title="Headset-verified Online / Offline status"
           >
-            <span className="sv2-presence-dot" />
+            <span className="ssup-presence-dot" />
             <span>{presenceStatus}</span>
           </button>
 
           <ThemeToggle theme={theme} toggleTheme={toggleTheme} />
 
           {onLogout && (
-            <button onClick={onLogout} title="Logout" className="sv2-btn sv2-btn-danger-outline">
+            <button onClick={onLogout} title="Logout" className="ssup-btn ssup-btn-danger-outline">
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Logout</span>
             </button>
@@ -499,10 +499,10 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
       )}
 
       {/* ── BODY: LEFT SIDEBAR (HISTORY) + MAIN WORKSPACE ── */}
-      <div className="sv2-layout">
+      <div className="ssup-layout">
         {/* Left Sidebar: History (Only works where ALL records are proceeded) */}
-        <aside className="sv2-sidebar">
-          <div className="sv2-sidebar-header">
+        <aside className="ssup-sidebar">
+          <div className="ssup-sidebar-header">
             <div className="flex items-center gap-2">
               <History className="w-4 h-4 text-emerald-400" />
               <h2 className="text-sm font-bold text-foreground">History</h2>
@@ -518,7 +518,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                 <button
                   key={hw.id}
                   onClick={() => openWork(hw)}
-                  className="sv2-history-card space-y-1"
+                  className="ssup-history-card space-y-1"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-foreground">{hw.name}</span>
@@ -534,18 +534,18 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
         </aside>
 
         {/* Main Workspace */}
-        <main className="sv2-main space-y-6">
+        <main className="ssup-main space-y-6">
           {createdAgentCreds && (
-            <div className="sv2-cred-banner">
-              <div className="sv2-cred-info">
-                <div className="sv2-cred-title">
+            <div className="ssup-cred-banner">
+              <div className="ssup-cred-info">
+                <div className="ssup-cred-title">
                   {createdAgentCreds.role} Created: {createdAgentCreds.name} ({createdAgentCreds.email})
                 </div>
-                <div className="sv2-cred-sub">
-                  Agent ID &amp; Temporary Password: <span className="sv2-cred-code">{createdAgentCreds.agentCode}</span>
+                <div className="ssup-cred-sub">
+                  Agent ID &amp; Temporary Password: <span className="ssup-cred-code">{createdAgentCreds.agentCode}</span>
                 </div>
               </div>
-              <button type="button" onClick={() => setCreatedAgentCreds(null)} className="sv2-btn sv2-btn-outline">
+              <button type="button" onClick={() => setCreatedAgentCreds(null)} className="ssup-btn ssup-btn-outline">
                 Dismiss
               </button>
             </div>
@@ -553,13 +553,13 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           {/* VIEW 1: WORKS DASHBOARD */}
           {view === "works" && (
             <div>
-              <div className="sv2-page-header">
+              <div className="ssup-page-header">
                 <div>
-                  <h1 className="sv2-page-title">Works &amp; Monthly Batches</h1>
+                  <h1 className="ssup-page-title">Works &amp; Monthly Batches</h1>
                 </div>
                 <button
                   onClick={() => setShowAddWork(true)}
-                  className="sv2-btn sv2-btn-primary"
+                  className="ssup-btn ssup-btn-primary"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add New Work</span>
@@ -567,25 +567,25 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {works.length === 0 ? (
-                <div className="sv2-empty-state">
-                  <div className="sv2-empty-icon">
+                <div className="ssup-empty-state">
+                  <div className="ssup-empty-icon">
                     <FolderKanban className="w-7 h-7" />
                   </div>
-                  <h3 className="sv2-empty-title">No Works Added Yet</h3>
-                  <p className="sv2-empty-desc">
+                  <h3 className="ssup-empty-title">No Works Added Yet</h3>
+                  <p className="ssup-empty-desc">
                     Click &quot;Add New Work&quot; (e.g., November 2026, December 2026) to get started.
                   </p>
                 </div>
               ) : (
-                <div className="sv2-works-grid">
+                <div className="ssup-works-grid">
                   {works.map((w) => (
                     <div
                       key={w.id}
                       onClick={() => openWork(w)}
-                      className="sv2-card sv2-card-interactive sv2-work-card"
+                      className="ssup-card ssup-card-interactive ssup-work-card"
                     >
-                      <div className="sv2-work-card-top">
-                        <div className="sv2-work-icon">
+                      <div className="ssup-work-card-top">
+                        <div className="ssup-work-icon">
                           <FolderKanban className="w-5 h-5" />
                         </div>
                         {w.is_history_eligible ? (
@@ -605,7 +605,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                         <h3 className="text-base font-bold text-foreground m-0">{w.name}</h3>
                         {w.description && <p className="text-xs text-muted-foreground mt-1 mb-0">{w.description}</p>}
                       </div>
-                      <div className="sv2-work-meta">
+                      <div className="ssup-work-meta">
                         <span>{w.client_count || 0} Clients</span>
                         <span>{w.campaign_count || 0} Campaigns</span>
                         <span>{w.proceeded_records || 0}/{w.total_records || 0} Done</span>
@@ -620,19 +620,19 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           {/* VIEW 2: WORK CLIENTS */}
           {view === "work_clients" && selectedWork && (
             <div>
-              <div className="sv2-page-header">
-                <div className="sv2-header-left">
-                  <button onClick={() => goToWorks(false)} className="sv2-back-btn">
+              <div className="ssup-page-header">
+                <div className="ssup-header-left">
+                  <button onClick={() => goToWorks(false)} className="ssup-back-btn">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
-                    <p className="sv2-breadcrumb">Work</p>
-                    <h1 className="sv2-page-title">{selectedWork.name} — Clients</h1>
+                    <p className="ssup-breadcrumb">Work</p>
+                    <h1 className="ssup-page-title">{selectedWork.name} — Clients</h1>
                   </div>
                 </div>
                 <button
                   onClick={() => setShowAddClient(true)}
-                  className="sv2-btn sv2-btn-primary"
+                  className="ssup-btn ssup-btn-primary"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add Client</span>
@@ -640,28 +640,28 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {clients.length === 0 ? (
-                <div className="sv2-empty-state">
-                  <div className="sv2-empty-icon">
+                <div className="ssup-empty-state">
+                  <div className="ssup-empty-icon">
                     <Building2 className="w-7 h-7" />
                   </div>
-                  <h3 className="sv2-empty-title">No Clients in {selectedWork.name}</h3>
+                  <h3 className="ssup-empty-title">No Clients in {selectedWork.name}</h3>
                 </div>
               ) : (
-                <div className="sv2-clients-grid">
+                <div className="ssup-clients-grid">
                   {clients.map((cli) => (
-                    <div key={cli.id} className="sv2-card sv2-card-interactive sv2-client-card">
-                      <div className="sv2-client-card-top">
+                    <div key={cli.id} className="ssup-card ssup-card-interactive ssup-client-card">
+                      <div className="ssup-client-card-top">
                         <div>
                           <h3 className="text-base font-bold text-foreground m-0">{cli.name}</h3>
                           <p className="text-xs text-muted-foreground mt-1 mb-0">{cli.campaign_count || 0} Campaigns</p>
                         </div>
-                        <div className="sv2-work-icon">
+                        <div className="ssup-work-icon">
                           <Building2 className="w-5 h-5" />
                         </div>
                       </div>
                       <button
                         onClick={() => openClient(cli)}
-                        className="sv2-btn sv2-btn-primary w-full"
+                        className="ssup-btn ssup-btn-primary w-full"
                       >
                         Client
                       </button>
@@ -675,21 +675,21 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           {/* VIEW 3: CLIENT CAMPAIGNS */}
           {view === "client_campaigns" && selectedClient && (
             <div>
-              <div className="sv2-page-header">
-                <div className="sv2-header-left">
-                  <button onClick={() => openWork(selectedWork)} className="sv2-back-btn">
+              <div className="ssup-page-header">
+                <div className="ssup-header-left">
+                  <button onClick={() => openWork(selectedWork)} className="ssup-back-btn">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
-                    <p className="sv2-breadcrumb">
+                    <p className="ssup-breadcrumb">
                       {selectedWork?.name} / {selectedClient.name}
                     </p>
-                    <h1 className="sv2-page-title">Client Campaigns</h1>
+                    <h1 className="ssup-page-title">Client Campaigns</h1>
                   </div>
                 </div>
                 <button
                   onClick={() => setShowCreateCampaign(true)}
-                  className="sv2-btn sv2-btn-primary"
+                  className="ssup-btn ssup-btn-primary"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Create Campaign</span>
@@ -697,29 +697,29 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
               </div>
 
               {campaigns.length === 0 ? (
-                <div className="sv2-empty-state">
-                  <div className="sv2-empty-icon">
+                <div className="ssup-empty-state">
+                  <div className="ssup-empty-icon">
                     <Megaphone className="w-7 h-7" />
                   </div>
-                  <h3 className="sv2-empty-title">No Campaigns Created Yet</h3>
+                  <h3 className="ssup-empty-title">No Campaigns Created Yet</h3>
                 </div>
               ) : (
-                <div className="sv2-campaigns-grid">
+                <div className="ssup-campaigns-grid">
                   {campaigns.map((cmp) => (
-                    <div key={cmp.id} className="sv2-card sv2-card-interactive sv2-campaign-card">
-                      <div className="sv2-campaign-card-top">
+                    <div key={cmp.id} className="ssup-card ssup-card-interactive ssup-campaign-card">
+                      <div className="ssup-campaign-card-top">
                         <div>
-                          <h3 className="sv2-campaign-title">{cmp.name}</h3>
-                          <span className="sv2-campaign-type-pill">
+                          <h3 className="ssup-campaign-title">{cmp.name}</h3>
+                          <span className="ssup-campaign-type-pill">
                             {cmp.category}
                           </span>
                         </div>
-                        <span className="sv2-lock-pill">
+                        <span className="ssup-lock-pill">
                           <Lock className="w-3 h-3" /> File Locked
                         </span>
                       </div>
 
-                      <div className="sv2-campaign-meta">
+                      <div className="ssup-campaign-meta">
                         <p className="m-0"><strong>File:</strong> {cmp.file_name} ({cmp.total_records} records)</p>
                         <p className="m-0"><strong>Progress:</strong> {cmp.proceeded_records || 0} proceeded • {cmp.assigned_records || 0} assigned</p>
                       </div>
@@ -727,14 +727,14 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           onClick={() => openCampaign(cmp)}
-                          className="sv2-btn sv2-btn-success flex-1"
+                          className="ssup-btn ssup-btn-success flex-1"
                         >
                           File Allocation
                         </button>
                         <button
                           type="button"
                           onClick={() => openCampaignViewFile(cmp)}
-                          className="sv2-btn sv2-btn-primary"
+                          className="ssup-btn ssup-btn-primary"
                           title="View new records not present previously in DB"
                         >
                           <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -743,7 +743,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                         <button
                           type="button"
                           onClick={() => setEditingCampaign(cmp)}
-                          className="sv2-btn sv2-btn-outline"
+                          className="ssup-btn ssup-btn-outline"
                           title="Edit Campaign Settings"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -760,57 +760,57 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           {/* VIEW 4B: CAMPAIGN VIEW FILE (NEW RECORDS NOT PRESENT PREVIOUSLY IN DB BY LOAN NUMBER) */}
           {view === "campaign_view_file" && selectedCampaign && viewFileData && (
             <div className="space-y-5">
-              <div className="sv2-page-header">
-                <div className="sv2-header-left">
-                  <button onClick={() => openClient(selectedClient)} className="sv2-back-btn">
+              <div className="ssup-page-header">
+                <div className="ssup-header-left">
+                  <button onClick={() => openClient(selectedClient)} className="ssup-back-btn">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
-                    <p className="sv2-breadcrumb">
+                    <p className="ssup-breadcrumb">
                       {selectedWork?.name} / {selectedClient?.name} / {selectedCampaign.name}
                     </p>
-                    <h1 className="sv2-page-title">View File — Records &amp; Duplicates</h1>
+                    <h1 className="ssup-page-title">View File — Records &amp; Duplicates</h1>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="sv2-lock-pill">
+                  <div className="ssup-lock-pill">
                     <Lock className="w-3.5 h-3.5" />
                     <span>{selectedCampaign.file_name} (Locked • Read-Only)</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => openCampaign(selectedCampaign)}
-                    className="sv2-btn sv2-btn-success"
+                    className="ssup-btn ssup-btn-success"
                   >
                     File Allocation
                   </button>
                 </div>
               </div>
 
-              <div className="sv2-card sv2-section-card">
-                <div className="sv2-assign-counters !mt-0">
-                  <span className="sv2-pill-channel">
+              <div className="ssup-card ssup-section-card">
+                <div className="ssup-assign-counters !mt-0">
+                  <span className="ssup-pill-channel">
                     Loan Column: {viewFileData.matchColumn || "Not Configured"}
                   </span>
-                  <div className="sv2-viewfile-filters">
+                  <div className="ssup-viewfile-filters">
                     <button
                       type="button"
-                      className={`sv2-filter-btn${viewFileFilter === "all" ? " sv2-filter-btn-active" : ""}`}
+                      className={`ssup-filter-btn${viewFileFilter === "all" ? " ssup-filter-btn-active" : ""}`}
                       onClick={() => setViewFileFilter("all")}
                     >
                       Total File Records: {viewFileData.totalRecords}
                     </button>
                     <button
                       type="button"
-                      className={`sv2-filter-btn sv2-filter-btn-danger${viewFileFilter === "duplicate" ? " sv2-filter-btn-active" : ""}`}
+                      className={`ssup-filter-btn ssup-filter-btn-danger${viewFileFilter === "duplicate" ? " ssup-filter-btn-active" : ""}`}
                       onClick={() => setViewFileFilter("duplicate")}
                     >
                       Duplicates in DB: {viewFileData.duplicateCount}
                     </button>
                     <button
                       type="button"
-                      className={`sv2-filter-btn sv2-filter-btn-success${viewFileFilter === "new" ? " sv2-filter-btn-active" : ""}`}
+                      className={`ssup-filter-btn ssup-filter-btn-success${viewFileFilter === "new" ? " ssup-filter-btn-active" : ""}`}
                       onClick={() => setViewFileFilter("new")}
                     >
                       New Records: {viewFileData.newRecordsCount}
@@ -823,9 +823,9 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                     viewFileFilter === "all" ? true : viewFileFilter === "duplicate" ? rec.is_duplicate : !rec.is_duplicate
                   );
                   return filteredRecords.length === 0 ? (
-                    <div className="sv2-empty-state">
-                      <h3 className="sv2-empty-title">No Records</h3>
-                      <p className="sv2-empty-desc">
+                    <div className="ssup-empty-state">
+                      <h3 className="ssup-empty-title">No Records</h3>
+                      <p className="ssup-empty-desc">
                         {viewFileFilter === "all"
                           ? "This campaign file contains no records."
                           : viewFileFilter === "duplicate"
@@ -834,7 +834,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       </p>
                     </div>
                   ) : (
-                  <div className="sv2-table-wrap">
+                  <div className="ssup-table-wrap">
                     <table className="text-left whitespace-nowrap">
                       <thead>
                         <tr>
@@ -849,7 +849,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                         {filteredRecords.map((rec) => (
                           <tr
                             key={rec.id}
-                            className={rec.is_duplicate ? "sv2-row-duplicate" : ""}
+                            className={rec.is_duplicate ? "ssup-row-duplicate" : ""}
                             onClick={rec.is_duplicate ? () => setDuplicateDetail({ current: rec, previous: rec.previous_match, columns: selectedCampaign.file_columns }) : undefined}
                             style={rec.is_duplicate ? { cursor: "pointer" } : undefined}
                             title={rec.is_duplicate ? "Click to view previous record details" : undefined}
@@ -857,9 +857,9 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                             <td className="font-mono text-muted-foreground">{rec.row_index}</td>
                             <td>
                               {rec.is_duplicate ? (
-                                <span className="sv2-pill-danger">DUPLICATE</span>
+                                <span className="ssup-pill-danger">DUPLICATE</span>
                               ) : (
-                                <span className="sv2-pill-completed">NEW</span>
+                                <span className="ssup-pill-completed">NEW</span>
                               )}
                             </td>
                             {(selectedCampaign.file_columns || []).map((col) => (
@@ -881,42 +881,42 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           {/* VIEW 4: CAMPAIGN AGENTS + IMMUTABLE RECORDS + COLUMN TICK MARKS */}
           {view === "campaign_assign" && selectedCampaign && (
             <div className="space-y-5">
-              <div className="sv2-page-header">
-                <div className="sv2-header-left">
-                  <button onClick={() => openClient(selectedClient)} className="sv2-back-btn">
+              <div className="ssup-page-header">
+                <div className="ssup-header-left">
+                  <button onClick={() => openClient(selectedClient)} className="ssup-back-btn">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
-                    <p className="sv2-breadcrumb">
+                    <p className="ssup-breadcrumb">
                       {selectedWork?.name} / {selectedClient?.name} / {selectedCampaign.name}
                     </p>
-                    <h1 className="sv2-page-title">Assign Campaign Records &amp; Columns</h1>
+                    <h1 className="ssup-page-title">Assign Campaign Records &amp; Columns</h1>
                   </div>
                 </div>
 
-                <div className="sv2-lock-pill">
+                <div className="ssup-lock-pill">
                   <Lock className="w-3.5 h-3.5" />
                   <span>{selectedCampaign.file_name} (Locked • Read-Only)</span>
                 </div>
               </div>
 
               {/* Agent Selector */}
-              <div className="sv2-card sv2-section-card">
-                <h3 className="sv2-section-title">1. Select an Agent</h3>
+              <div className="ssup-card ssup-section-card">
+                <h3 className="ssup-section-title">1. Select an Agent</h3>
                 {agents.length === 0 ? (
-                  <div className="sv2-agent-empty">
+                  <div className="ssup-agent-empty">
                     <span className="text-xs text-muted-foreground">No agents created yet.</span>
                     <button
                       type="button"
                       onClick={() => setShowCreateAgent(true)}
-                      className="sv2-btn sv2-btn-primary"
+                      className="ssup-btn ssup-btn-primary"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>Create Telecaller Agent</span>
                     </button>
                   </div>
                 ) : (
-                  <div className="sv2-agent-grid">
+                  <div className="ssup-agent-grid">
                     {agents.map((ag) => {
                       const active = selectedAgentId === ag.id;
                       const isAssigned = campaignAssignments.some((a) => a.agent_id === ag.id);
@@ -924,17 +924,17 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                         <button
                           key={ag.id}
                           onClick={() => handleSelectAgentForCampaign(ag.id)}
-                          className={`sv2-agent-chip ${active ? "sv2-agent-chip-active" : ""}`}
+                          className={`ssup-agent-chip ${active ? "ssup-agent-chip-active" : ""}`}
                         >
-                          <div className="sv2-agent-chip-top">
-                            <span className="sv2-agent-name">{ag.name}</span>
+                          <div className="ssup-agent-chip-top">
+                            <span className="ssup-agent-name">{ag.name}</span>
                             {isAssigned && (
-                              <span className="sv2-assigned-badge">
+                              <span className="ssup-assigned-badge">
                                 Assigned
                               </span>
                             )}
                           </div>
-                          <div className={`sv2-agent-meta ${active ? "sv2-agent-meta-active" : ""}`}>
+                          <div className={`ssup-agent-meta ${active ? "ssup-agent-meta-active" : ""}`}>
                             {ag.agent_code || ag.email} • {ag.role === "FIELD_AGENT" || ag.channel === "FIELD" ? "Field Agent" : "Telecaller"}
                           </div>
                         </button>
@@ -946,30 +946,30 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
 
               {/* Records & Column Tick-Marks */}
               {selectedAgentId && (
-                <div className="sv2-card sv2-section-card">
-                  <div className="sv2-assign-toolbar">
+                <div className="ssup-card ssup-section-card">
+                  <div className="ssup-assign-toolbar">
                     <div>
-                      <h3 className="sv2-section-title">
+                      <h3 className="ssup-section-title">
                         2. Tick Columns (Shown to Telecaller) &amp; Select Records
                       </h3>
-                      <div className="sv2-assign-counters">
-                        <span className="sv2-pill-completed">
+                      <div className="ssup-assign-counters">
+                        <span className="ssup-pill-completed">
                           Columns: {selectedColumns.length}/{(selectedCampaign.file_columns || []).length}
                         </span>
-                        <span className="sv2-pill-channel">
+                        <span className="ssup-pill-channel">
                           Records: {selectedRecordIds.length}/{campaignRecords.length}
                         </span>
                       </div>
                     </div>
 
-                    <div className="sv2-assign-actions">
+                    <div className="ssup-assign-actions">
                       <button
                         type="button"
                         onClick={() => {
                           const allCols = selectedCampaign.file_columns || [];
                           setSelectedColumns(selectedColumns.length === allCols.length ? [] : allCols);
                         }}
-                        className="sv2-btn sv2-btn-outline"
+                        className="ssup-btn ssup-btn-outline"
                       >
                         {selectedColumns.length === (selectedCampaign.file_columns || []).length ? "Unselect All Columns" : "Select All Columns"}
                       </button>
@@ -977,7 +977,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                       <button
                         type="button"
                         onClick={toggleSelectAllRecords}
-                        className="sv2-btn sv2-btn-outline"
+                        className="ssup-btn ssup-btn-outline"
                       >
                         {allRecordsSelected ? <CheckSquare className="w-4 h-4 text-blue-400" /> : <Square className="w-4 h-4" />}
                         <span>{allRecordsSelected ? "Unselect All Records" : "Select All Records"}</span>
@@ -987,7 +987,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                         type="button"
                         disabled={loading}
                         onClick={handleAssignRecords}
-                        className="sv2-btn sv2-btn-success"
+                        className="ssup-btn ssup-btn-success"
                       >
                         <Send className="w-3.5 h-3.5" />
                         <span>{loading ? "Assigning..." : "Assign to Agent"}</span>
@@ -995,7 +995,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                     </div>
                   </div>
 
-                  <div className="sv2-table-wrap">
+                  <div className="ssup-table-wrap">
                     <table className="text-left whitespace-nowrap">
                       <thead className="bg-muted text-foreground">
                         <tr>
@@ -1074,26 +1074,26 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
           {/* VIEW 5: AGENT LIST (WITH COMPLETE BUTTON) */}
           {view === "agent_list" && (
             <div>
-              <div className="sv2-page-header">
-                <div className="sv2-header-left">
-                  <button onClick={() => goToWorks(false)} className="sv2-back-btn">
+              <div className="ssup-page-header">
+                <div className="ssup-header-left">
+                  <button onClick={() => goToWorks(false)} className="ssup-back-btn">
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div>
-                    <p className="sv2-breadcrumb">Directory</p>
-                    <h1 className="sv2-page-title">Agent List</h1>
+                    <p className="ssup-breadcrumb">Directory</p>
+                    <h1 className="ssup-page-title">Agent List</h1>
                   </div>
                 </div>
                 <button
                   onClick={() => setShowCreateAgent(true)}
-                  className="sv2-btn sv2-btn-primary"
+                  className="ssup-btn ssup-btn-primary"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   <span>Create Agent</span>
                 </button>
               </div>
 
-              <div className="sv2-table-wrap">
+              <div className="ssup-table-wrap">
                 <table className="text-left whitespace-nowrap">
                   <thead>
                     <tr>
@@ -1109,7 +1109,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                   <tbody>
                     {agents.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="sv2-table-empty">
+                        <td colSpan={7} className="ssup-table-empty">
                           No agents found. Click &quot;Create Agent&quot; to add one.
                         </td>
                       </tr>
@@ -1121,17 +1121,17 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                           <td className="text-muted-foreground">{ag.email}</td>
                           <td className="font-mono text-foreground">{ag.mobile}</td>
                           <td>
-                            <span className="sv2-pill-channel">
+                            <span className="ssup-pill-channel">
                               {ag.role === "FIELD_AGENT" || ag.channel === "FIELD" ? "Field Agent" : "Telecaller"}
                             </span>
                           </td>
                           <td>
                             {ag.profile_completed ? (
-                              <span className="sv2-pill-completed">
+                              <span className="ssup-pill-completed">
                                 <CheckCircle2 className="w-3 h-3" /> Completed
                               </span>
                             ) : (
-                              <span className="sv2-pill-incomplete">
+                              <span className="ssup-pill-incomplete">
                                 <Clock className="w-3 h-3" /> Incomplete
                               </span>
                             )}
@@ -1139,8 +1139,8 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
                           <td className="text-right">
                             <button
                               onClick={() => setCompletingAgent(ag)}
-                              className={`sv2-btn ${
-                                ag.profile_completed ? "sv2-btn-outline" : "sv2-btn-success"
+                              className={`ssup-btn ${
+                                ag.profile_completed ? "ssup-btn-outline" : "ssup-btn-success"
                               }`}
                             >
                               {ag.profile_completed ? "Edit Details" : "Complete"}
@@ -1183,7 +1183,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
         />
       )}
       {showCreateCampaign && (
-        <CreateCampaignV2Modal
+        <CreateCampaignModal
           client={selectedClient}
           onClose={() => setShowCreateCampaign(false)}
           onSubmit={handleCreateCampaign}
@@ -1192,7 +1192,7 @@ export default function SupervisorV2Shell({ user, onLogout, onBackToHome, theme 
         />
       )}
       {editingCampaign && (
-        <CreateCampaignV2Modal
+        <CreateCampaignModal
           client={selectedClient}
           editingCampaign={editingCampaign}
           onClose={() => setEditingCampaign(null)}

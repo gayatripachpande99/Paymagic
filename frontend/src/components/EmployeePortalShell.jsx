@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import TelecallerV2Assignments from "./supervisor_v2/TelecallerV2Assignments";
+import TelecallerAssignments from "./supervisor/TelecallerAssignments";
 import "./EmployeePortal.css";
 import {
   Layers,
@@ -144,7 +144,7 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
     }
     try {
       setPwdSaving(true);
-      await api.post("/v2/telecaller/change-password", { newPassword: newPasswordInput.trim() });
+      await api.post("/telecaller/change-password", { newPassword: newPasswordInput.trim() });
       const saved = JSON.parse(localStorage.getItem("paymagic_user") || "{}");
       saved.mustChangePassword = false;
       localStorage.setItem("paymagic_user", JSON.stringify(saved));
@@ -886,7 +886,7 @@ export default function EmployeePortalShell({ user, onLogout, onBackToHome, them
           {activeTab === "queue" && (
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               {/* Assigned Campaign Records (Selected Columns Only) */}
-              <TelecallerV2Assignments theme={theme} onRecordProceeded={loadDashboard} />
+              <TelecallerAssignments theme={theme} onRecordProceeded={loadDashboard} />
             </div>
           )}
 

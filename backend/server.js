@@ -6,7 +6,7 @@ import rateLimit from "express-rate-limit";
 import { initializeDatabase } from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import employeeRoutes from "./routes/employeeRoutes.js";
-import v2SupervisorRoutes from "./routes/v2SupervisorRoutes.js";
+import supervisorRoutes from "./routes/supervisorRoutes.js";
 import { createEnquiry } from "./controllers/enquiryController.js";
 import { logger } from "./utils/logger.js";
 
@@ -67,14 +67,14 @@ app.use((req, res, next) => {
 // Mount Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/employee", employeeRoutes);
-app.use("/api/v2", v2SupervisorRoutes);
+app.use("/api", supervisorRoutes);
 app.post("/api/enquiries", createEnquiry);
 
 // Health & Readiness Probes
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     status: "HEALTHY",
-    platform: "PayMagic Enterprise v2",
+    platform: "PayMagic Enterprise",
     timestamp: new Date().toISOString()
   });
 });
@@ -86,7 +86,7 @@ app.get("/api/health/live", (req, res) => {
 // Root fallback
 app.get("/", (req, res) => {
   res.status(200).json({
-    platform: "PayMagic Enterprise Recovery API v2",
+    platform: "PayMagic Enterprise Recovery API",
     status: "ACTIVE",
     version: "2.0.0"
   });
@@ -106,7 +106,7 @@ async function startServer() {
   try {
     await initializeDatabase();
     app.listen(PORT, () => {
-      logger.info(`🚀 PayMagic v2 API Server running on port ${PORT}`);
+      logger.info(`🚀 PayMagic API Server running on port ${PORT}`);
     });
   } catch (err) {
     logger.error("Failed to start server:", err);
