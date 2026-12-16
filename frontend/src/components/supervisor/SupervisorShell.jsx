@@ -1118,34 +1118,42 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                       )}
                     </div>
 
-                    <div className="ssup-range-bar">
-                      <span className="ssup-range-label">Range:</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={campaignRecords.length || undefined}
-                        value={rangeFrom}
-                        onChange={(e) => setRangeFrom(e.target.value)}
-                        placeholder="From"
-                        className="ssup-range-input"
-                      />
-                      <span className="ssup-range-label">to</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={campaignRecords.length || undefined}
-                        value={rangeTo}
-                        onChange={(e) => setRangeTo(e.target.value)}
-                        placeholder="To"
-                        className="ssup-range-input"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSelectRange}
-                        className="ssup-btn ssup-btn-outline"
-                      >
-                        Select Range
-                      </button>
+                    <div className="ssup-range-box">
+                      <span className="ssup-range-title">Select Records by Range</span>
+                      <div className="ssup-range-fields">
+                        <div className="ssup-range-col">
+                          <label className="ssup-range-label">From</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={campaignRecords.length || undefined}
+                            value={rangeFrom}
+                            onChange={(e) => setRangeFrom(e.target.value)}
+                            placeholder="1"
+                            className="ssup-range-input"
+                          />
+                        </div>
+                        <span className="ssup-range-sep">to</span>
+                        <div className="ssup-range-col">
+                          <label className="ssup-range-label">To</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={campaignRecords.length || undefined}
+                            value={rangeTo}
+                            onChange={(e) => setRangeTo(e.target.value)}
+                            placeholder={String(campaignRecords.length || 14)}
+                            className="ssup-range-input"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleSelectRange}
+                          className="ssup-btn ssup-btn-outline"
+                        >
+                          Select Range
+                        </button>
+                      </div>
                     </div>
                   </div>
 
