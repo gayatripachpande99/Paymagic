@@ -321,35 +321,40 @@
   display: flex;
   align-items: center;
   width: 100%;
-  max-width: 380px;
+  max-width: 420px;
 }
 
 .ssup-search-icon {
   position: absolute;
-  left: 11px;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 15px;
   height: 15px;
-  color: var(--text-muted);
+  color: var(--muted-text-main);
   pointer-events: none;
+  z-index: 1;
 }
 
-.ssup-search-input {
+.ssup-search-bar .ssup-search-input {
   width: 100%;
-  padding: 8px 34px 8px 34px;
+  padding: 9px 36px 9px 38px !important;
   border-radius: 8px;
   border: 1px solid var(--border-main);
   background-color: var(--input-bg, var(--card-bg-main));
   color: var(--text-main);
   font-size: 13px;
+  line-height: 1.4;
+  box-sizing: border-box;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.ssup-search-input::placeholder {
-  color: var(--text-muted);
+.ssup-search-bar .ssup-search-input::placeholder {
+  color: var(--muted-text-main);
 }
 
-.ssup-search-input:focus {
+.ssup-search-bar .ssup-search-input:focus {
   border-color: #3b82f6;
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
@@ -357,15 +362,17 @@
 .ssup-search-clear {
   position: absolute;
   right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: 8px;
   border: none;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--muted-text-main);
   cursor: pointer;
 }
 
