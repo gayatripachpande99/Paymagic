@@ -48,6 +48,8 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
   const [viewFileFilter, setViewFileFilter] = useState("all");
   const [viewFileSearch, setViewFileSearch] = useState("");
   const [assignSearch, setAssignSearch] = useState("");
+  const [rangeFrom, setRangeFrom] = useState("");
+  const [rangeTo, setRangeTo] = useState("");
   const [duplicateDetail, setDuplicateDetail] = useState(null);
   const [agents, setAgents] = useState([]);
 
@@ -208,6 +210,8 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
       setSelectedColumns(cmp.file_columns || []);
       setSelectedRecordIds([]);
       setAssignSearch("");
+      setRangeFrom("");
+      setRangeTo("");
       setView("campaign_assign");
       const wId = workIdOverride || selectedWork?.id || cmp.work_id;
       const cId = clientIdOverride || selectedClient?.id || cmp.client_id;
@@ -288,6 +292,8 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
 
   const handleSelectAgentForCampaign = (agentId) => {
     setSelectedAgentId(agentId);
+    setRangeFrom("");
+    setRangeTo("");
     const existing = campaignAssignments.find((a) => a.agent_id === agentId);
     if (existing) {
       setSelectedColumns(existing.selected_columns || selectedCampaign?.file_columns || []);
@@ -319,6 +325,24 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
     } else {
       setSelectedRecordIds(campaignRecords.map((r) => r.id));
     }
+  };
+
+  const handleSelectRange = () => {
+    const start = parseInt(rangeFrom, 10);
+    const end = parseInt(rangeTo, 10);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 1 || end < 1) {
+      return notify("Enter valid record numbers (e.g. 1 to 14).", "error");
+    }
+    const min = Math.min(start, end);
+    const max = Math.max(start, end);
+    const matchedIds = campaignRecords
+      .filter((r) => Number(r.row_index) >= min && Number(r.row_index) <= max)
+      .map((r) => r.id);
+    if (matchedIds.length === 0) {
+      return notify(`No records found between ${min} and ${max}.`, "error");
+    }
+    setSelectedRecordIds(matchedIds);
+    notify(`Selected ${matchedIds.length} records (${min} to ${max}).`);
   };
 
   const handleAssignRecords = async () => {
@@ -1072,7 +1096,7 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                     </div>
                   </div>
 
-                  <div className="mt-3 mb-3">
+                  <div className="ssup-filter-row">
                     <div className="ssup-search-bar">
                       <Search className="ssup-search-icon" />
                       <input
@@ -1092,6 +1116,36 @@ export default function SupervisorShell({ user, onLogout, onBackToHome, theme = 
                           <X className="w-3.5 h-3.5" />
                         </button>
                       )}
+                    </div>
+
+                    <div className="ssup-range-bar">
+                      <span className="ssup-range-label">Range:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={campaignRecords.length || undefined}
+                        value={rangeFrom}
+                        onChange={(e) => setRangeFrom(e.target.value)}
+                        placeholder="From"
+                        className="ssup-range-input"
+                      />
+                      <span className="ssup-range-label">to</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={campaignRecords.length || undefined}
+                        value={rangeTo}
+                        onChange={(e) => setRangeTo(e.target.value)}
+                        placeholder="To"
+                        className="ssup-range-input"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSelectRange}
+                        className="ssup-btn ssup-btn-outline"
+                      >
+                        Select Range
+                      </button>
                     </div>
                   </div>
 
